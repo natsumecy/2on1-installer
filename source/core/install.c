@@ -175,8 +175,10 @@ static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t 
     if (j->t) {
         Buf out = {0};
         texops_set_art(j->pro ? snd->art : NULL);
+        texops_set_hud(j->pro ? snd->hud : NULL);
         ok = pack_build_pro(j->t, j->pro, e->pro_strict, stock, sn, e->sha1, &out, NULL, why);
         texops_set_art(NULL);
+        texops_set_hud(NULL);
         *d = out.p; *n = out.n;
         if (!ok) buf_free(&out);
     } else if (j->snd == -2) { ok = prosnd_qlaunch(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
@@ -191,6 +193,8 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
     if (parts & PARTS_LAYOUT) parts |= PART_BIT(PART_BASE);
     if ((parts & PARTS_SOUND) && (!snd || !snd->sys || !snd->ovl)) return fail(why, "the successor sound files are missing");
     if ((parts & PART_BIT(PART_ICONS)) && (!snd || !snd->art)) return fail(why, "the successor icons are missing");
+    if ((parts & PART_BIT(PART_HUD)) && (!snd || !snd->hud)) return fail(why, "the successor HUD font is missing");
+    uint32_t pro_mask = (parts & PART_BIT(PART_ICONS) ? PRO_ICONS : 0) | (parts & PART_BIT(PART_HUD) ? PRO_HUD : 0);
     Job *jobs = calloc(p->count + 2 + prosnd_overlay_count(), sizeof *jobs);
     int nj = 0;
     if (!jobs) return fail(why, "out of memory");
@@ -199,7 +203,7 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
         if (k < 0 || !(parts & PART_BIT(k))) continue;
         if ((parts & PART_BIT(PART_SND_USER)) && !strcmp(p->t[i].path, SND_MYPAGE)) continue;   // made below
         jobs[nj].t = &p->t[i];
-        jobs[nj].pro = parts & PART_BIT(PART_ICONS) ? pack_pro(p, &p->t[i], PRO_ICONS) : NULL;
+        jobs[nj].pro = pro_mask ? pack_pro(p, &p->t[i], pro_mask) : NULL;
         jobs[nj++].snd = -1;
     }
     if (parts & PART_BIT(PART_SND_HOME)) add_snd(jobs, &nj, SND_QLAUNCH, -2);

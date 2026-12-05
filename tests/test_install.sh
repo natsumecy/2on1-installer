@@ -48,3 +48,8 @@ for f in 0100000000001000/romfs/lyt/Flaunch.szs 0100000000001000/romfs/lyt/Notif
 cmp -s $BASIC/0100000000001000/romfs/lyt/Entrance.szs $R/atmosphere/contents/0100000000001000/romfs/lyt/Entrance.szs && echo "HUD files stay basic"
 $B $PACK $STOCK $R parts 10000 $NS2 2>&1 | grep -q "nothing is chosen" && echo "icons alone refused"
 $B $PACK $STOCK $R parts 11ffe 2>&1 | grep -q "successor icons are missing" && echo "icons without files refused"
+# Pro HUD digits, alone and with the icons
+$B $PACK $STOCK $R parts 21ffe $NS2 | grep -q "parts ok" && echo "Pro HUD = reference"
+cmp -s $FULL/0100000000001000/romfs/lyt/Entrance.szs $R/atmosphere/contents/0100000000001000/romfs/lyt/Entrance.szs && echo "lock screen = full build"
+$B $PACK $STOCK $R parts 31ffe $NS2 | grep -q "parts ok" && echo "Pro icons + HUD = reference"
+( cd $FULL && for f in $(find . -name '*.szs'); do cmp -s $f $R/atmosphere/contents/$f || echo "DIFF from full build: $f"; done ); echo "all layouts checked against the full build"

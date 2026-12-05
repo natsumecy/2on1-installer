@@ -30,7 +30,7 @@ full = sys.argv[sys.argv.index('--full') + 1] if '--full' in sys.argv else None
 sys.path.insert(0, ui)
 sys.path.insert(0, os.path.dirname(__file__))
 import delta
-from texops import OPS, NS2, TEXOP_NS2, PRO_ICONS, hud_member, hud_texture
+from texops import OPS, NS2, TEXOP_NS2, TEXOP_HUD, HUD_TEX, PRO_ICONS, PRO_HUD, hud_member, hud_texture
 from twoonone.formats import yaz0, sarc, bntx
 
 root = os.path.join(built, 'atmosphere', 'contents')
@@ -134,12 +134,13 @@ def tex_key(b, t):
     return bytes(b[o + 0x10:o + 0x38]) + bytes(b[o + 0x54:o + 0x60]) + bntx.raw(b, t)
 
 
-def ns2_template(b):
-    """BNTX with the successor-derived pixels (tools/texops.py NS2) blanked, and their names."""
+def ns2_template(b, only):
+    """BNTX with the successor-derived pixels (tools/texops.py NS2) of textures `only` blanked, and
+    their (op, name)."""
     tpl = bytearray(b)
     names = []
     for t in bntx.textures(b):
-        if t['name'] not in NS2:
+        if t['name'] not in only:
             continue
         fmt = t['fmt'] >> 8
         bpe, div = {0x1d: (8, 4), 0x1c: (16, 4), 0x1e: (16, 4), 0x0b: (4, 1)}[fmt]
@@ -156,12 +157,29 @@ def ns2_template(b):
                         x, y = (c % cols) * 16 + bx, (c // cols) * 16 + by
                         a = t['data'] + bntx._gob(x * bpe, y, gw, bh)
                         tpl[a:a + bpe] = bytes(bpe)
-        names.append(t['name'])
+        names.append((TEXOP_NS2, t['name']))
     return bytes(tpl), names
 
 
 pro = []
 if full:
+    from twoonone.patches import digits as _digits
+
+    def pro_template(b, names):
+        """`b` with the successor-derived pixels of textures `names` blanked (icons) or replaced by
+        2on1-ui's digit correction (HUD digits: the console adds its rendering), and the ops."""
+        tpl, ops = ns2_template(b, [n for n in names if n in NS2])
+        tpl = bytearray(tpl)
+        for n in names:
+            if n == HUD_TEX:
+                t = bntx.texture(b, n)
+                assert t['fmt'] == 0x0201, t                               # R8
+                sw = bntx.swizzle(_digits.correction(t['w'], t['h']).tobytes(), t['w'], t['h'], 1, 1 << (t['layout'] & 7))
+                assert len(sw) <= t['size']
+                tpl[t['data']:t['data'] + t['size']] = sw.ljust(t['size'], b'\0')
+                ops.append((TEXOP_HUD, n))
+        return bytes(tpl), ops
+
     froot = os.path.join(full, 'atmosphere', 'contents')
     for d, _, fs in sorted(os.walk(root)):
         for f in sorted(fs):
@@ -174,7 +192,8 @@ if full:
             fu = sarc.read(yaz0.decompress(open(os.path.join(froot, rel), 'rb').read()))
             if bs == fu:
                 continue
-            variant, ops = dict(bs), []
+            # every full-build change of this archive, by Pro feature
+            change = {}                                   # member -> {group: [texture names] or True}
             for name in sorted(bs):
                 if fu[name] == bs[name]:
                     continue
@@ -182,36 +201,52 @@ if full:
                     tb = {t['name']: t for t in bntx.textures(bs[name])}
                     tf = {t['name']: t for t in bntx.textures(fu[name])}
                     assert set(tb) == set(tf), rel
-                    icons = [n for n in tf if tex_key(fu[name], tf[n]) != tex_key(bs[name], tb[n]) and not hud_texture(n)]
-                    if not icons:
+                    for n in tf:
+                        if tex_key(fu[name], tf[n]) != tex_key(bs[name], tb[n]):
+                            change.setdefault(name, {}).setdefault(PRO_HUD if hud_texture(n) else PRO_ICONS, []).append(n)
+                else:
+                    change[name] = {PRO_HUD if hud_member(name) else PRO_ICONS: True}
+            have = 0
+            for g in change.values():
+                for k in g:
+                    have |= k
+            for mask in range(1, 4):
+                if mask & ~have or not mask & have:
+                    continue
+                variant, ops = dict(bs), []
+                for name, groups in change.items():
+                    chosen = [k for k in groups if k & mask]
+                    if not chosen:
                         continue
-                    v = graft(bs[name], fu[name], icons)
-                    tv = {t['name']: t for t in bntx.textures(v)}
-                    for n in tv:                              # icons as the full build, the rest as basic
-                        ref = (fu[name], tf[n]) if n in icons else (bs[name], tb[n])
-                        assert tex_key(v, tv[n]) == tex_key(*ref), (rel, n)
-                    variant[name] = v
-                    tpl, derived = ns2_template(v)
-                    derived = [n for n in derived if n in icons]
-                    dd = delta.encode(st[name], tpl)
-                    literal += delta.literal_bytes(dd)
-                    body = struct.pack('<I', len(dd)) + dd + struct.pack('<H', len(derived))
-                    for n in derived:
-                        nb = n.encode()
-                        body += struct.pack('<BH', TEXOP_NS2, len(nb)) + nb
-                    ops.append(op(1, name, body))
-                elif not hud_member(name):
-                    variant[name] = fu[name]
-                    dd = delta.encode(st[name], fu[name])
-                    literal += delta.literal_bytes(dd)
-                    ops.append(op(0, name, dd))
-            if not ops:
-                continue
-            expect = yaz0.compress(sarc.repack(sd, variant), sraw[:16])
-            p = rel.encode()
-            pro.append(struct.pack('<H', len(p)) + p + bytes([PRO_ICONS]) + hashlib.sha1(expect).digest() +
-                       struct.pack('<I', len(ops)) + b''.join(ops))
-            print('pro icons:', rel, len(ops), 'members')
+                    if name.endswith('.bntx'):
+                        names = [n for k in chosen for n in groups[k]]
+                        all_changed = sum(len(x) for x in groups.values())
+                        v = fu[name] if len(names) == all_changed else graft(bs[name], fu[name], names)
+                        tb = {t['name']: t for t in bntx.textures(bs[name])}
+                        tf = {t['name']: t for t in bntx.textures(fu[name])}
+                        for t in bntx.textures(v):            # chosen textures as the full build, the rest basic
+                            n = t['name']
+                            ref = (fu[name], tf[n]) if n in names else (bs[name], tb[n])
+                            assert tex_key(v, t) == tex_key(*ref), (rel, n)
+                        variant[name] = v
+                        tpl, derived = pro_template(v, names)
+                        dd = delta.encode(st[name], tpl)
+                        literal += delta.literal_bytes(dd)
+                        body = struct.pack('<I', len(dd)) + dd + struct.pack('<H', len(derived))
+                        for o, n in derived:
+                            nb = n.encode()
+                            body += struct.pack('<BH', o, len(nb)) + nb
+                        ops.append(op(1, name, body))
+                    else:
+                        variant[name] = fu[name]
+                        dd = delta.encode(st[name], fu[name])
+                        literal += delta.literal_bytes(dd)
+                        ops.append(op(0, name, dd))
+                expect = yaz0.compress(sarc.repack(sd, variant), sraw[:16])
+                p = rel.encode()
+                pro.append(struct.pack('<H', len(p)) + p + bytes([mask]) + hashlib.sha1(expect).digest() +
+                           struct.pack('<I', len(ops)) + b''.join(ops))
+                print('pro %s: %s, %d members' % ({1: 'icons', 2: 'hud', 3: 'icons+hud'}[mask], rel, len(ops)))
 
 out = (b'2O1P' + struct.pack('<II', 3, len(managed)) + mp + struct.pack('<I', len(targets)) +
        b''.join(targets) + struct.pack('<I', len(pro)) + b''.join(pro))

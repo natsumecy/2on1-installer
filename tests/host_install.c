@@ -6,6 +6,7 @@
 #include <CommonCrypto/CommonDigest.h>
 #include "../source/core/install.h"
 #include "../source/core/ns2art.h"
+#include "../source/core/ns2hud.h"
 #include "../source/core/ns2.h"
 
 static void sha1(void *dst, const void *src, size_t n) { CC_SHA1(src, (CC_LONG)n, dst); }
@@ -55,6 +56,12 @@ int main(int argc, char **argv) {
             const uint8_t *b;
             if (ns2_unzstd(raw, rn, &lay, &ln) && (b = ns2_member(lay, ln, "__Combined.bntx", &bn)) && ns2art_make(&art, b, bn, &why))
                 snd.art = &art;
+            free(raw);
+        }
+        snprintf(path, sizeof path, "%s/%s", argc > 6 ? argv[6] : "", NS2_FILE_NAMES[NS2_FONT]);
+        if (argc > 6 && slurp(path, &raw, &rn)) {
+            uint8_t *fa, *ttf; size_t fn, tn;
+            if (ns2_unzstd(raw, rn, &fa, &fn) && ns2_font_ttf(fa, fn, &ttf, &tn)) snd.hud = ns2hud_open(ttf, tn);
             free(raw);
         }
         ok = install_parts(&e, &p, (uint32_t)strtoul(argv[5], NULL, 16), argc > 6 ? &snd : NULL, &why);

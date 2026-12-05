@@ -5,9 +5,12 @@
 #include "tex.h"
 #include "texops.h"
 #include "ns2art.h"
+#include "ns2hud.h"
 
 static const Ns2Art *g_art;
+static Ns2Hud *g_hud;
 void texops_set_art(const Ns2Art *a) { g_art = a; }
+void texops_set_hud(Ns2Hud *h) { g_hud = h; }
 
 static bool fail(const char **why, const char *w) { *why = w; return false; }
 
@@ -359,6 +362,10 @@ bool texop_apply(int op, const char *name, const uint8_t *stock, size_t sn, uint
     if (op == TEXOP_NS2) {
         if (!g_art) return fail(why, "successor icons not loaded");
         return ns2art_texture(g_art, name, out, on, why);
+    }
+    if (op == TEXOP_HUD) {
+        if (!g_hud) return fail(why, "successor HUD font not loaded");
+        return ns2hud_texture(g_hud, name, out, on, why);
     }
     if (!tex_find(stock, sn, name, &st)) return fail(why, "texture not in stock");
     if (!tex_find(out, on, name, &ot)) return fail(why, "texture not in template");

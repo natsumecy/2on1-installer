@@ -21,13 +21,15 @@ int install_state(const Env *e, const Pack *p);
 
 // What the Pro parts are made from: the user's successor sound archives (decompressed BARS) for
 // PART_SND_*, the pictures drawn from the successor's icons for PART_ICONS.
+// PART_HUD needs the HUD font renderer.
 struct Ns2Art;
-typedef struct { const uint8_t *sys, *ovl; size_t sys_n, ovl_n; const struct Ns2Art *art; } ProInputs;
+struct Ns2Hud;
+typedef struct { const uint8_t *sys, *ovl; size_t sys_n, ovl_n; const struct Ns2Art *art; struct Ns2Hud *hud; } ProInputs;
 
 // Build the chosen parts (PART_BIT mask; PART_BASE goes with any layout part) into
 // <root>/2on1/staging first (nothing changes if a build fails), back up every managed file to
 // <root>/2on1/backups/<stamp>/, remove them all (parts not chosen go back to stock), move the new
-// files in. pro may be NULL when no Pro part is chosen. PART_ICONS changes the chosen screens only.
+// files in. pro may be NULL when no Pro part is chosen. PART_ICONS / PART_HUD change the chosen screens only.
 bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs *pro, const char **why);
 // Every layout part.
 bool install_basic(const Env *e, const Pack *p, const char **why);

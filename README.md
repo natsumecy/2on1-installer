@@ -31,8 +31,9 @@ screens). Each screen's files carry all of 2on1's style changes for that screen,
 chosen one by one. Screens not chosen stay (or go back to) stock.
 
 With your own successor files in `sdmc:/2on1/ns2/` (2on1 UI Pro), more rows appear: the successor's
-sounds, and its icons with their press animations (drawn on the console from your files, on the
-screens you chose). The data pack carries none of those pictures or sounds.
+sounds, its icons with their press animations, and the clock and battery digits in its HUD font
+(drawn on the console from your files, on the screens you chose). The data pack carries none of
+those pictures, glyphs or sounds.
 
 Everything it keeps on the SD card is in one folder, `sdmc:/2on1/` (backups and an install marker).
 Deleting the last backup after removing 2on1 UI removes that folder too.
@@ -48,7 +49,10 @@ Deleting the last backup after removing 2on1 UI removes that folder too.
   2on1-ui); UI previews: `build-host/host_ui <font.ttf> <out dir>`.
 
 Pillow's resampling (`source/core/pilimg.c`) is re-implemented from Pillow 13's libImaging (HPND
-licence); the ASTC decoder in `source/third_party/astc` is from texture2ddecoder (MIT).
+licence); the ASTC decoder in `source/third_party/astc` is from texture2ddecoder (MIT). Portions of
+this software are copyright © 2026 The FreeType Project (www.freetype.org), all rights reserved:
+FreeType 2.14.3 under the FreeType License (`source/third_party/freetype/FTL.TXT`), the same
+version Pillow uses, so the HUD digits match a PC build (`tests/ns2hud_check.py`).
 
 This repository contains no Nintendo content: code, file paths and SHA-1 hashes only. Text is drawn
 with [stb_truetype](https://github.com/nothings/stb) (public domain) from the console's own font.

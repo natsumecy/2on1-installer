@@ -142,7 +142,7 @@ static const char *PART_NAME[PART_COUNT] = {
     "System palette", "HOME Menu", "Lock screen", "System Settings", "User page", "Quick settings",
     "Notifications", "Power menu and overlays", "Controllers", "Album", "Keyboard",
     "User select and PIN", "Other system screens", "HOME sounds", "User page sounds", "Overlay sounds",
-    "Icons and animations"};
+    "Icons and animations", "Clock and battery digits"};
 static const char *PART_HELP[PART_COUNT] = {
     "",
     "The HOME Menu: software, the navigation\nbuttons, All Software, news, the options\nmenu, virtual game cards and HOME's other\nsmall screens (gifts, data transfer, ...).",
@@ -160,10 +160,11 @@ static const char *PART_HELP[PART_COUNT] = {
     "HOME's sounds, made from your own\nsuccessor files and matched to the\nloudness of the console's sounds.",
     "The user page's sounds, made from your\nown successor files.",
     "Notification and quick settings sounds,\nmade from your own successor files.",
-    "The successor's navigation icons with their\npress animations, the online service mark,\ngame card and screen header icons, drawn\nfrom your own successor files.\n\nThey go on the screens chosen above."};
+    "The successor's navigation icons with their\npress animations, the online service mark,\ngame card and screen header icons, drawn\nfrom your own successor files.\n\nThey go on the screens chosen above.",
+    "The clock and battery digits of HOME, the\nlock screen, quick settings and the\ncontroller screens in the successor's HUD\nfont, drawn from your own successor files.\n\nThey go on the screens chosen above."};
 
-#define PRO_ROWS 4
-static const int PRO_ITEMS[PRO_ROWS] = {PART_ICONS, PART_SND_HOME, PART_SND_USER, PART_SND_OVERLAY};
+#define PRO_ROWS 5
+static const int PRO_ITEMS[PRO_ROWS] = {PART_ICONS, PART_HUD, PART_SND_HOME, PART_SND_USER, PART_SND_OVERLAY};
 int screens_parts_count(const View *v) { return 12 + (v->pro ? (v->pro_ok ? PRO_ROWS : 1) : 0) + 1; }
 int screens_parts_item(const View *v, int row) {
     if (row < 12) return PART_HOME + row;
@@ -234,10 +235,10 @@ static void parts_screen(const View *v, bool focus) {
     int item = screens_parts_item(v, v->psel);
     char t[200];
     if (item == ITEM_INSTALL) {
-        int k = chosen_layouts(v), snd = !!(v->parts & PARTS_SOUND), ico = k && (v->parts & PART_BIT(PART_ICONS));
+        int k = chosen_layouts(v), snd = !!(v->parts & PARTS_SOUND), ico = k && (v->parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD)));
         ui_text(PPANE_X, 152, 30, FG, "Install");
         char what[96];
-        const char *extra = ico && snd ? ",\nthe successor icons and the sounds" : ico ? "\nwith the successor icons" : snd ? " and the sounds" : "";
+        const char *extra = ico && snd ? ",\nthe successor look and the sounds" : ico ? "\nwith the successor look" : snd ? " and the sounds" : "";
         if (k == 12) snprintf(what, sizeof what, "Every screen%s", extra);
         else if (k) snprintf(what, sizeof what, "%d of 12 screens%s", k, extra);
         else snprintf(what, sizeof what, "Sounds only");

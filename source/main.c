@@ -16,6 +16,7 @@
 #include "core/install.h"
 #include "core/ns2.h"
 #include "core/ns2art.h"
+#include "core/ns2hud.h"
 
 #define NS2_DIR "sdmc:/2on1/ns2"
 
@@ -143,6 +144,29 @@ static bool load_successor_icons(const char **why) {
     return true;
 }
 
+// The successor's HUD font, ready to draw digits (once).
+static bool load_successor_font(const char **why) {
+    static Ns2Hud *hud;
+    if (hud) { g_snd.hud = hud; return true; }
+    char path[256];
+    snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[NS2_FONT]);
+    FILE *f = fopen(path, "rb");
+    *why = "Cannot read the successor font file.";
+    if (!f) return false;
+    fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
+    uint8_t *raw = malloc(rn ? rn : 1), *arc = NULL, *ttf = NULL;
+    size_t an = 0, tn = 0;
+    bool ok = raw && fread(raw, 1, rn, f) == rn;
+    fclose(f);
+    ok = ok && ns2_unzstd(raw, rn, &arc, &an) && ns2_font_ttf(arc, an, &ttf, &tn);
+    free(raw); free(arc);
+    if (ok) hud = ns2hud_open(ttf, tn);
+    free(ttf);
+    if (!hud) return false;
+    g_snd.hud = hud;
+    return true;
+}
+
 // The parts screen opens with the parts installed last (all screens the first time).
 static void open_parts(void) {
     Env e = {"sdmc:"};
@@ -158,17 +182,17 @@ static int count_bits(uint32_t m) { int n = 0; for (; m; m &= m - 1) n++; return
 
 static void confirm_install(void) {
     if (!(g_v.parts & (PARTS_LAYOUT | PARTS_SOUND))) {
-        show(S_INFO, g_v.parts & PART_BIT(PART_ICONS) ? "The successor icons go on the screens you choose:\nchoose at least one screen." : "Choose at least one screen.");
+        show(S_INFO, g_v.parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD)) ? "The successor icons and digits go on the screens\nyou choose: choose at least one screen." : "Choose at least one screen.");
         return;
     }
     int k = count_bits(g_v.parts & PARTS_LAYOUT);
-    bool ico = k && (g_v.parts & PART_BIT(PART_ICONS)), snd = g_v.parts & PARTS_SOUND;
+    bool ico = k && (g_v.parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD))), snd = g_v.parts & PARTS_SOUND;
     char what[96];
     if (k == 12) snprintf(what, sizeof what, "2on1 UI");
     else if (k) snprintf(what, sizeof what, "%d of the 12 screens of 2on1 UI", k);
     else snprintf(what, sizeof what, "The successor sounds");
     show(S_CONFIRM_INSTALL, "%s%s will be built from\nthis console's system files and installed.\n\n%s\nThe console restarts afterwards.",
-         what, ico && snd && k ? " with the successor icons and sounds" : ico ? " with the successor icons" : k && snd ? " and the sounds" : "",
+         what, ico && snd && k ? " with the successor look and sounds" : ico ? " with the successor look" : k && snd ? " and the sounds" : "",
          g_v.state == STATE_NONE ? "No theme files are in the way." :
          g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
          "The files there now (another 2on1 version, or a theme\nfrom another tool) are backed up first.");
@@ -187,6 +211,9 @@ static void run(Screen what) {
     if (k == 0 && (g_v.parts & PART_BIT(PART_ICONS)) && (g_v.parts & PARTS_LAYOUT)) {
         progress((void *)titles[0], 0, 1, "drawing the successor icons");
         if (!load_successor_icons(&why)) { show(S_ERROR, "%s", why); return; }
+    }
+    if (k == 0 && (g_v.parts & PART_BIT(PART_HUD)) && (g_v.parts & PARTS_LAYOUT) && !load_successor_font(&why)) {
+        show(S_ERROR, "%s", why); return;
     }
     bool ok = k == 0 ? install_parts(&e, &g_pack, g_v.parts, &g_snd, &why) : k == 1 ? uninstall_all(&e, &g_pack, &why)
                      : restore_backup(&e, &g_pack, name, &why);

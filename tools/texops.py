@@ -15,6 +15,8 @@ OPS = {**{n: 1 for n in OVL},
 # source/core/ns2art.c (op 16). Atlases: (columns of 64 x 64 cells, the cells drawn from them);
 # None: the whole texture. Must match ns2art_texture().
 TEXOP_NS2 = 16
+TEXOP_HUD = 17                # HUD digit atlas: the template holds 2on1-ui's correction, the console adds its rendering
+HUD_TEX = 'OceanFontNumL^d'
 NS2 = {'RdtIcoCtrl_00^s': (2, [0]), 'RdtIcoPvr_00^s': (4, [0]), 'RdtIcoNews_00_Home^s': (4, [0, 14, 15]),
        'RdtIcoHomeVgc^s': (4, range(15)), 'RdtIcoPwrForm^s': (4, range(11)), 'RdtIcoShop^s': (2, range(6)),
        'RdtIcoHomeSplayFrame^s': (4, range(23)),
