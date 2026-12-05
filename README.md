@@ -2,9 +2,9 @@
 
 ![2on1 UI](docs/cover.png)
 
-Homebrew app (NRO) that builds the basic version of [2on1 UI](https://github.com/natsumecy/2on1-ui)
-on the console, from the console's own system files, and installs it. It can also restore or delete
-backups and remove 2on1 UI. The interface follows the successor's System Settings style and the
+Homebrew app (NRO) that builds [2on1 UI](https://github.com/natsumecy/2on1-ui) on the console, from
+the console's own system files, and installs it. It can also restore or delete backups and remove
+2on1 UI. The interface follows the successor's System Settings style and the
 console's light or dark theme.
 
 > **Not related to NXThemes Installer.** 2on1 UI is an independent project. It has nothing to do

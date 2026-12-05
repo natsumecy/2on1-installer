@@ -1,4 +1,4 @@
-// 2on1 UI installer: builds the basic version of 2on1 UI from this console's own system files
+// 2on1 UI installer: builds 2on1 UI from this console's own system files
 // and installs it (with a backup), restores or deletes a backup, or removes 2on1.
 #include <stdarg.h>
 #include <stdio.h>
@@ -100,7 +100,7 @@ static void run(Screen what) {
     bool ok = k == 0 ? install_basic(&e, &g_pack, &why) : k == 1 ? uninstall_all(&e, &g_pack, &why)
                      : restore_backup(&e, &g_pack, name, &why);
     if (ok) show(S_RESTART, "%s\n\nThe console must restart so HOME loads the new files.%s%s",
-                 k == 0 ? "2on1 UI (basic version) is installed." : k == 1 ? "2on1 has been removed." : "The backup has been restored.",
+                 k == 0 ? "2on1 UI is installed." : k == 1 ? "2on1 has been removed." : "The backup has been restored.",
                  k == 2 ? "" : "\nBackup of the previous files: sdmc:/2on1/backups/", k == 2 ? "" : st);
     else show(S_ERROR, "%s", why);
 }
@@ -172,7 +172,7 @@ static bool activate(void) {                     // false = leave the app
     case S_MAIN:
         switch (g_v.sel) {
         case MAIN_INSTALL:
-            show(S_CONFIRM_INSTALL, "2on1 UI (basic version) will be built from this\nconsole's system files and installed.\n\n%s\nThe console restarts afterwards.",
+            show(S_CONFIRM_INSTALL, "2on1 UI will be built from this console's\nsystem files and installed.\n\n%s\nThe console restarts afterwards.",
                  g_v.state == STATE_NONE ? "No theme files are in the way." :
                  g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
                  "The files there now (another 2on1 version, or a theme\nfrom another tool) are backed up first.");

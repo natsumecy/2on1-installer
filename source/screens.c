@@ -42,9 +42,9 @@ static const Pal *P = &DARK;
 #define DLG_W 720
 #define DLG_BTN_H 78
 
-static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install basic version", "Restore a backup", "Remove 2on1", "About", "Exit"};
+static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install 2on1 UI", "Restore a backup", "Remove 2on1", "About", "Exit"};
 static const char *MAIN_HELP[MAIN_COUNT] = {
-    "Builds 2on1 UI (basic version) from this\nconsole's own system files and installs it.\nWorks with both the light and dark themes.\n\nThe files installed now are backed up first,\nso you can always go back.",
+    "Builds 2on1 UI from this console's own\nsystem files and installs it.\nWorks with both the light and dark themes.\n\nThe files installed now are backed up first,\nso you can always go back.",
     "Puts back the files saved before an install\nor a removal.\n\nBackups live in sdmc:/2on1/backups.\nYou can delete old ones there with \xee\x83\xa2.",
     "Removes every 2on1 file so HOME looks\nstock again.\n\nThe files are backed up first.",
     "2on1 UI is an independent project. It is not\nrelated to NXThemes Installer or any other\ntheme tool, and is not built on them.\n\nThey change the same system files, so do not\nmix them: remove other themes before installing\n2on1 UI, and remove 2on1 UI before using\nanother theme tool.\n\nLight and dark themes are fully supported.\nMIT licence \xc2\xb7 github.com/natsumecy/2on1-ui",
@@ -112,7 +112,7 @@ static void row(const View *v, int i, bool sel, bool focus, const char *label, C
 }
 
 static void status_rows(const View *v, int y) {
-    static const char *STATE[] = {"Not installed", "Basic version", "Another version"};
+    static const char *STATE[] = {"Not installed", "Installed", "Another version"};
     const char *labels[3] = {"System version", "2on1 UI", "Backups"};
     char fw[48], nb[16];
     snprintf(fw, sizeof fw, "%s%s", v->fw ? v->fw : "?", v->fw_ok ? "" : "  (untested)");
@@ -141,7 +141,7 @@ static void main_screen(const View *v, bool focus) {
     paragraph(PANE_X, 200, 22, 34, SUB, MAIN_HELP[v->sel], false);
     if (v->sel != MAIN_ABOUT) status_rows(v, FOOT_Y - 24 - 3 * 58);
     Hint h[] = {{'A', "OK"}, {'+', "Exit"}};
-    footer(h, 2, "2on1 UI \xc2\xb7 basic version");
+    footer(h, 2, "2on1 UI Installer \xc2\xb7 v0.1.0");
 }
 
 static void backups_screen(const View *v, bool focus) {
