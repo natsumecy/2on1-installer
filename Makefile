@@ -192,7 +192,7 @@ ifeq ($(strip $(APP_JSON)),)
 all	:	$(OUTPUT).nro
 
 ifeq ($(strip $(NO_NACP)),)
-$(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp $(APP_ICON)
+$(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp $(APP_ICON) $(wildcard $(TOPDIR)/romfs/*)
 else
 $(OUTPUT).nro	:	$(OUTPUT).elf
 endif
