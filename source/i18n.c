@@ -18,7 +18,7 @@ static const char *const EN[T_COUNT] = {
                        "No system file is changed: Atmosph\xc3\xa8re loads the new files from the SD card at boot. The files installed now are backed up first.",
     [T_HELP_RESTORE] = "Puts back the files saved before an install or a removal.\n\nBackups live in sdmc:/2on1/backups. You can delete old ones there with " BTN_X ".",
     [T_HELP_REMOVE] = "Removes every 2on1 file so HOME looks stock again.\n\nThe files are backed up first.",
-    [T_ABOUT] = "2on1 UI lives on the SD card: Atmosph\xc3\xa8re loads it at boot, and no system file is changed. Remove it and the console is stock again.\n\n"
+    [T_ABOUT] = "Unofficial fan project, not affiliated with Nintendo. Use at your own risk.\n\n2on1 UI lives on the SD card: Atmosph\xc3\xa8re loads it at boot, and no system file is changed. Remove it and the console is stock again.\n\n"
                 "An independent project, not related to NXThemes Installer or other theme tools. They change the same files, so do not mix them: remove one before using another.\n\n"
                 "Light and dark themes are fully supported.\nMIT licence \xc2\xb7 github.com/natsumecy/2on1-ui",
     [T_HINT_ABOUT] = "About", [T_HINT_OPEN] = "Open", [T_HINT_EXIT] = "Exit", [T_HINT_BACK] = "Back",
@@ -98,6 +98,10 @@ static const char *const EN[T_COUNT] = {
     [T_ERR_BAD_PACK] = "The data pack is damaged.", [T_ERR_STORAGE] = "Cannot open the system storage.",
     [T_ERR_KEYS] = "Could not read this console's keys. Run Lockpick_RCM once, then start this app again.",
     [T_LANG_TITLE] = "Language", [T_LANG_AUTO] = "Same as the console (%s)",
+    [T_DISCLAIMER] = "2on1 UI is an unofficial fan project. It is not affiliated with, endorsed or supported by Nintendo.\n\n"
+                     "It only puts files on the SD card for Atmosph\xc3\xa8re to load and changes no system file, but changing the console's interface is still at your own risk: the author is not responsible for any damage or loss. Backups are made before every install.\n\n"
+                     "This app contains no Nintendo files. The Switch 2 parts only use files from your own consoles.",
+    [T_BTN_AGREE] = "Agree", [T_BTN_QUIT] = "Quit",
 };
 
 static const char *const ZH[T_COUNT] = {
@@ -111,7 +115,7 @@ static const char *const ZH[T_COUNT] = {
                        "不会修改任何系统文件：新文件放在 SD 卡上，由 Atmosph\xc3\xa8re 在启动时加载。当前安装的文件会先备份。",
     [T_HELP_RESTORE] = "放回安装或删除前保存的文件。\n\n备份保存在 sdmc:/2on1/backups，可以在那里按 " BTN_X " 删除旧的备份。",
     [T_HELP_REMOVE] = "删除全部 2on1 文件，让 HOME 菜单恢复原样。\n\n这些文件会先备份。",
-    [T_ABOUT] = "2on1 UI 放在 SD 卡上，由 Atmosph\xc3\xa8re 在启动时加载，不会修改任何系统文件。删除后主机即恢复原样。\n\n"
+    [T_ABOUT] = "非官方爱好者项目，与任天堂无关。使用风险自负。\n\n2on1 UI 放在 SD 卡上，由 Atmosph\xc3\xa8re 在启动时加载，不会修改任何系统文件。删除后主机即恢复原样。\n\n"
                 "这是独立项目，与 NXThemes Installer 等主题工具无关。它们会改同样的文件，请不要混用：使用另一个工具前，先删除当前的主题。\n\n"
                 "完整支持浅色和深色主题。\nMIT 许可证 \xc2\xb7 github.com/natsumecy/2on1-ui",
     [T_HINT_ABOUT] = "关于", [T_HINT_OPEN] = "打开", [T_HINT_EXIT] = "退出", [T_HINT_BACK] = "返回",
@@ -191,6 +195,10 @@ static const char *const ZH[T_COUNT] = {
     [T_ERR_BAD_PACK] = "数据包已损坏。", [T_ERR_STORAGE] = "无法打开系统存储空间。",
     [T_ERR_KEYS] = "无法读取这台主机的密钥。请先运行一次 Lockpick_RCM，再重新打开本软件。",
     [T_LANG_TITLE] = "语言", [T_LANG_AUTO] = "跟随主机（%s）",
+    [T_DISCLAIMER] = "2on1 UI 是非官方的爱好者项目，与任天堂无关，也未获任天堂认可或支持。\n\n"
+                     "它只在 SD 卡上放文件，由 Atmosph\xc3\xa8re 加载，不修改系统文件，但修改主机界面仍有风险。请自行承担使用风险，作者不对任何损坏或损失负责。每次安装前都会自动备份。\n\n"
+                     "本软件不包含任何任天堂的文件。Switch 2 相关功能只使用你自己主机里的文件。",
+    [T_BTN_AGREE] = "同意", [T_BTN_QUIT] = "退出",
 };
 
 static const char *const JA[T_COUNT] = {
@@ -204,7 +212,7 @@ static const char *const JA[T_COUNT] = {
                        "システムファイルは変更しません。ファイルは SDカードに置かれ、起動時に Atmosph\xc3\xa8re が読み込みます。今のファイルは先にバックアップされます。",
     [T_HELP_RESTORE] = "インストールや削除の前に保存したファイルを元に戻します。\n\nバックアップは sdmc:/2on1/backups にあります。古いものはそこで " BTN_X " で削除できます。",
     [T_HELP_REMOVE] = "2on1 のファイルをすべて削除し、HOMEメニューを元に戻します。\n\nファイルは先にバックアップされます。",
-    [T_ABOUT] = "2on1 UI は SDカードに置かれ、起動時に Atmosph\xc3\xa8re が読み込みます。システムファイルは一切変更しません。削除すれば本体は元どおりです。\n\n"
+    [T_ABOUT] = "非公式のファンプロジェクトで、任天堂とは関係ありません。ご利用は自己責任で。\n\n2on1 UI は SDカードに置かれ、起動時に Atmosph\xc3\xa8re が読み込みます。システムファイルは一切変更しません。削除すれば本体は元どおりです。\n\n"
                 "独立したプロジェクトで、NXThemes Installer などのテーマツールとは関係ありません。同じファイルを変更するので併用しないでください。別のツールを使う前に、今のテーマを削除してください。\n\n"
                 "ライトテーマとダークテーマに完全対応しています。\nMIT ライセンス \xc2\xb7 github.com/natsumecy/2on1-ui",
     [T_HINT_ABOUT] = "情報", [T_HINT_OPEN] = "開く", [T_HINT_EXIT] = "終了", [T_HINT_BACK] = "戻る",
@@ -284,6 +292,10 @@ static const char *const JA[T_COUNT] = {
     [T_ERR_BAD_PACK] = "データパックが壊れています。", [T_ERR_STORAGE] = "システムの保存領域を開けません。",
     [T_ERR_KEYS] = "この本体の鍵を読み込めませんでした。Lockpick_RCM を一度実行してから、このソフトを開き直してください。",
     [T_LANG_TITLE] = "言語", [T_LANG_AUTO] = "本体の設定に合わせる（%s）",
+    [T_DISCLAIMER] = "2on1 UI は非公式のファンプロジェクトです。任天堂とは関係がなく、任天堂の承認やサポートも受けていません。\n\n"
+                     "SDカードにファイルを置いて Atmosph\xc3\xa8re に読み込ませるだけで、システムファイルは変更しませんが、本体の画面を変えることには変わりなく、ご利用は自己責任でお願いします。作者はいかなる損害や損失にも責任を負いません。インストールの前には毎回バックアップを作ります。\n\n"
+                     "このソフトには任天堂のファイルは含まれていません。Switch 2 の機能は、あなた自身の本体のファイルだけを使います。",
+    [T_BTN_AGREE] = "同意する", [T_BTN_QUIT] = "終了",
 };
 
 static const char *const *const TABLE[LANG_COUNT] = {EN, ZH, JA};

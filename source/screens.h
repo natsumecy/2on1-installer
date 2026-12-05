@@ -1,6 +1,7 @@
 // What the installer shows, drawn in the successor's System Settings style. Pure drawing from a
 // View (no libnx), so tests/host_ui.c can render every screen to PNG on a PC.
 #pragma once
+#define APP_VERSION "0.1.0"
 #include <stdbool.h>
 #include <stddef.h>
 #include "core/ns2.h"
@@ -9,7 +10,7 @@
 typedef enum {
     S_MAIN, S_BACKUPS, S_PARTS,                              // list screens
     S_CONFIRM_INSTALL, S_CONFIRM_REMOVE, S_CONFIRM_RESTORE, S_CONFIRM_DELETE,   // two-button dialogs
-    S_PROGRESS, S_RESTART, S_ERROR, S_INFO, S_ABOUT, S_LANG          // one-button dialogs (S_INFO: a note on the parts screen)
+    S_PROGRESS, S_RESTART, S_ERROR, S_INFO, S_ABOUT, S_LANG, S_DISCLAIMER          // one-button dialogs (S_INFO: a note on the parts screen)
 } Screen;
 
 // Every row opens the next step (a screen or a confirmation); About is Y, Exit is +.
@@ -42,6 +43,7 @@ typedef struct {
     int lang_choice;                 // 0 = same as the console, else Lang + 1
     int lang_system;                 // Lang of the console's system language
     int lsel;                        // language picker row (0 = same as the console)
+    bool splash;                     // start-up: the progress screen is the splash (logo, name, version)
 } View;
 
 void screens_draw(const View *v);

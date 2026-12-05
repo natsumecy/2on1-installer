@@ -46,6 +46,8 @@ typedef enum {
     T_ERR_SOUNDS, T_ERR_LAYOUT, T_ERR_FONT, T_ERR_NO_PACK, T_ERR_BAD_PACK, T_ERR_STORAGE, T_ERR_KEYS,
     // language picker
     T_LANG_TITLE, T_LANG_AUTO,
+    // first-run disclaimer
+    T_DISCLAIMER, T_BTN_AGREE, T_BTN_QUIT,
     T_COUNT
 } TextId;
 

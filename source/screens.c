@@ -81,11 +81,12 @@ static void cursor(const View *v, int x, int y, int w, int h, int r) {
 }
 
 // ---- frame: header, footer, guide ----
-static void logo(int x, int y) {          // two stacked tiles: the successor's (ring) on the console's
-    ui_rainbow(x + 11, y, 23, 23, 7, 3, 0);
-    ui_rect(x - 3, y + 8, 29, 29, 9, BG);   // gap between the tiles
-    ui_rect(x, y + 11, 23, 23, 7, FG);
+static void logo_s(int x, int y, int k, float phase_deg) {   // two stacked tiles at k times 34 px
+    ui_rainbow(x + 11 * k, y, 23 * k, 23 * k, 7 * k, 3 * k, phase_deg);
+    ui_rect(x - 3 * k, y + 8 * k, 29 * k, 29 * k, 9 * k, BG);   // gap between the tiles
+    ui_rect(x, y + 11 * k, 23 * k, 23 * k, 7 * k, FG);
 }
+static void logo(int x, int y) { logo_s(x, y, 1, 0); }       // the successor's tile (ring) on the console's
 
 static void header(const char *title) {
     logo(60, 32);
@@ -273,7 +274,7 @@ static void main_screen(const View *v, bool focus) {
     pane_text(PANE_X, 200, SUB, tr(MAIN_HELP[item]), PANE_TEXT_W);
     status_rows(v, FOOT_Y - 24 - 3 * 58);
     char left[64];
-    snprintf(left, sizeof left, "%s \xc2\xb7 v0.1.0", tr(T_APP));
+    snprintf(left, sizeof left, "%s \xc2\xb7 v" APP_VERSION, tr(T_APP));
     Hint h[] = {{'-', tr(T_HINT_LANGUAGE)}, {'Y', tr(T_HINT_ABOUT)}, {'A', tr(T_HINT_OPEN)}, {'+', tr(T_HINT_EXIT)}};
     footer(h, 4, left);
 }
@@ -419,7 +420,7 @@ static const char *dlg_text(const View *v) {
 }
 static int dlg_h(const View *v) { return 64 + lines(dlg_text(v)) * 36 + 40 + DLG_BTN_H; }
 static int dlg_y(const View *v) { return (UI_H - dlg_h(v)) / 2; }
-static bool two_buttons(Screen s) { return s >= S_CONFIRM_INSTALL && s <= S_CONFIRM_DELETE; }
+static bool two_buttons(Screen s) { return (s >= S_CONFIRM_INSTALL && s <= S_CONFIRM_DELETE) || s == S_DISCLAIMER; }
 
 static void dialog(const View *v) {
     int x = (UI_W - DLG_W) / 2, y = dlg_y(v), h = dlg_h(v);
@@ -430,7 +431,8 @@ static void dialog(const View *v) {
     if (two_buttons(v->screen)) {
         const char *ok[] = {tr(T_BTN_INSTALL), tr(T_BTN_REMOVE), tr(T_BTN_RESTORE), tr(T_BTN_DELETE)};
         ui_vline(UI_W / 2, by, DLG_BTN_H, 1, LINE);
-        const char *labels[2] = {tr(T_BTN_CANCEL), ok[v->screen - S_CONFIRM_INSTALL]};
+        const char *labels[2] = {tr(T_BTN_CANCEL), v->screen == S_DISCLAIMER ? tr(T_BTN_AGREE) : ok[v->screen - S_CONFIRM_INSTALL]};
+        if (v->screen == S_DISCLAIMER) labels[0] = tr(T_BTN_QUIT);
         for (int i = 0; i < 2; i++) {
             int bx = x + i * DLG_W / 2;
             if (v->dsel == i) {
@@ -468,7 +470,17 @@ static void lang_dialog(const View *v) {
 }
 
 // ---- progress ----
+// Start-up: the mark, the name and the version in the middle, the current step below.
+static void splash_screen(const View *v) {
+    int k = 4, w = 34 * k;
+    logo_s((UI_W - w) / 2, 196, k, phase(v));
+    ui_text_center(UI_W / 2, 430, 40, FG, "2on1 UI");
+    ui_text_center(UI_W / 2, 470, 22, SUB, "v" APP_VERSION);
+    if (v->pwhat) ui_text_center(UI_W / 2, 600, 20, SUB, v->pwhat);
+}
+
 static void progress_screen(const View *v) {
+    if (v->splash) { splash_screen(v); return; }
     header(tr(T_APP));
     int w = 640, x = (UI_W - w) / 2, y = 344;
     ui_text_center(UI_W / 2, 300, 28, FG, v->ptitle ? v->ptitle : "");
@@ -488,7 +500,7 @@ static void progress_screen(const View *v) {
 
 Screen screens_under(Screen s) {
     return s == S_CONFIRM_RESTORE || s == S_CONFIRM_DELETE ? S_BACKUPS : s == S_CONFIRM_INSTALL || s == S_INFO ? S_PARTS :
-           s == S_RESTART || s == S_ERROR ? S_PROGRESS : S_MAIN;
+           s == S_RESTART || s == S_ERROR || s == S_DISCLAIMER ? S_PROGRESS : S_MAIN;
 }
 
 void screens_draw(const View *v) {
@@ -505,6 +517,7 @@ void screens_draw(const View *v) {
         if (u == S_MAIN) main_screen(v, false);
         else if (u == S_BACKUPS) backups_screen(v, false);
         else if (u == S_PARTS) parts_screen(v, false);
+        else if (v->splash) splash_screen(v);
         else header(tr(T_APP));
         ui_dim(P->dim);
         if (v->screen == S_LANG) lang_dialog(v); else dialog(v);

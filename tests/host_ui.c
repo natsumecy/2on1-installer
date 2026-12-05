@@ -89,6 +89,9 @@ int main(int argc, char **argv) {
         {"B3-restore-other-version", base},
         {"P7-ns2-details", base},
         {"M2-language", base},
+        {"S1-splash", base},
+        {"S2-disclaimer", base},
+        {"S3-disclaimer-light", base},
     };
     for (int i = 12; i < 18; i++) {
         shots[i].v.screen = S_PARTS; shots[i].v.parts = PARTS_LAYOUT & ~PART_BIT(PART_ALBUM) & ~PART_BIT(PART_KEYBOARD);
@@ -135,6 +138,9 @@ int main(int argc, char **argv) {
     shots[21].v = shots[14].v; screens_ns2_text(&shots[21].v, ns2t, sizeof ns2t);
     shots[21].v.screen = S_INFO; shots[21].v.message = ns2t;
     shots[22].v.screen = S_LANG; shots[22].v.lsel = 2; shots[22].v.lang_choice = 0;
+    shots[23].v.screen = S_PROGRESS; shots[23].v.splash = true; shots[23].v.pwhat = tr(T_PR_KEYS);
+    shots[24].v.screen = S_DISCLAIMER; shots[24].v.splash = true; shots[24].v.dsel = 1; shots[24].v.message = tr(T_DISCLAIMER);
+    shots[25].v = shots[24].v; shots[25].v.light = true;
     char path[512];
     snprintf(path, sizeof path, "mkdir -p '%s%s'", argv[2], DIR[lang]);
     if (system(path)) return 1;

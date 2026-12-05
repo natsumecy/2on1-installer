@@ -77,6 +77,9 @@ static void progress(void *ctx, int done, int total, const char *what) {
 
 // ---- language: the console's, unless one is chosen here (sdmc:/2on1/settings.txt, only then) ----
 #define SETTINGS "sdmc:/2on1/settings.txt"
+#define DISCLAIMER_VERSION 1             // raise when the disclaimer changes: it is shown again
+static int g_agreed;                     // disclaimer version the user agreed to (0 = none)
+static const char *const LANG_CODE[LANG_COUNT] = {"en", "zh", "ja"};
 static void apply_lang(void) {
     Lang l = g_v.lang_choice ? (Lang)(g_v.lang_choice - 1) : (Lang)g_v.lang_system;
     i18n_set(l);
@@ -95,23 +98,30 @@ static void load_lang(void) {
     if (f) {
         char line[64];
         while (fgets(line, sizeof line, f)) {
-            static const char *const CODE[LANG_COUNT] = {"en", "zh", "ja"};
             for (int l = 0; l < LANG_COUNT; l++)
-                if (!strncmp(line, "lang ", 5) && !strncmp(line + 5, CODE[l], 2)) g_v.lang_choice = l + 1;
+                if (!strncmp(line, "lang ", 5) && !strncmp(line + 5, LANG_CODE[l], 2)) g_v.lang_choice = l + 1;
+            if (!strncmp(line, "agreed ", 7)) g_agreed = atoi(line + 7);
         }
         fclose(f);
     }
     apply_lang();
 }
 
+// Only what differs from the defaults is written; nothing to write, no file (and no empty folder).
+static void save_settings(void) {
+    if (!g_v.lang_choice && !g_agreed) { remove(SETTINGS); rmdir("sdmc:/2on1"); return; }
+    mkdir("sdmc:/2on1", 0777);
+    FILE *f = fopen(SETTINGS, "w");
+    if (!f) return;
+    if (g_v.lang_choice) fprintf(f, "lang %s\n", LANG_CODE[g_v.lang_choice - 1]);
+    if (g_agreed) fprintf(f, "agreed %d\n", g_agreed);
+    fclose(f);
+}
+
 static void save_lang(int choice) {
     g_v.lang_choice = choice;
     apply_lang();
-    if (!choice) { remove(SETTINGS); rmdir("sdmc:/2on1"); return; }   // the folder goes when nothing else is in it
-    static const char *const CODE[LANG_COUNT] = {"en", "zh", "ja"};
-    mkdir("sdmc:/2on1", 0777);
-    FILE *f = fopen(SETTINGS, "w");
-    if (f) { fprintf(f, "lang %s\n", CODE[choice - 1]); fclose(f); }
+    save_settings();
 }
 
 static void refresh_state(void) {
@@ -332,6 +342,14 @@ static void load_sounds(void) {
     free(d);
 }
 
+// After the splash (and the disclaimer the first time): the main menu, with HOME's start-up sound.
+static void start_main(void) {
+    g_v.splash = false;
+    g_v.screen = S_MAIN;
+    load_sounds();
+    audio_play(SND_STARTUP);
+}
+
 // What A (or a tap) does on the current screen.
 static bool activate(void) {                     // false = leave the app
     char d[40];
@@ -383,6 +401,12 @@ static bool activate(void) {                     // false = leave the app
     case S_LANG:
         save_lang(g_v.lsel);
         g_v.screen = S_MAIN;
+        break;
+    case S_DISCLAIMER:
+        if (g_v.dsel == 0) return false;             // Quit
+        g_agreed = DISCLAIMER_VERSION;
+        save_settings();
+        start_main();
         break;
     case S_ERROR:
         if (g_v.fatal) return false;
@@ -442,9 +466,12 @@ int main(int argc, char *argv[]) {
     g_v.backup_fw = (const char (*)[16])g_backup_fw;
     g_v.message = g_message;
     load_lang();
+    g_v.splash = true;
+    progress(NULL, 0, 0, tr(T_PR_PREPARING));
     char err[512];
     if (!prepare(err, sizeof err)) { show(S_ERROR, "%s", err); g_v.fatal = true; }
-    else { g_v.screen = S_MAIN; load_sounds(); audio_play(SND_STARTUP); }
+    else if (g_agreed < DISCLAIMER_VERSION) { show(S_DISCLAIMER, "%s", tr(T_DISCLAIMER)); g_v.dsel = 1; }
+    else start_main();
     bool touching = false;
     int tx = 0, ty = 0;
     while (appletMainLoop()) {
@@ -469,7 +496,7 @@ int main(int argc, char *argv[]) {
         bool list = g_v.screen == S_MAIN || g_v.screen == S_BACKUPS || g_v.screen == S_PARTS || g_v.screen == S_LANG;
         int *sel = g_v.screen == S_MAIN ? &g_v.sel : g_v.screen == S_PARTS ? &g_v.psel : g_v.screen == S_LANG ? &g_v.lsel : &g_v.backup_sel;
         int n = g_v.screen == S_MAIN ? MAIN_COUNT : g_v.screen == S_PARTS ? screens_parts_count(&g_v) : g_v.screen == S_LANG ? LANG_ROWS : g_v.nbackups;
-        bool dialog = g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE;
+        bool dialog = (g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE) || g_v.screen == S_DISCLAIMER;
         if (list) {
             int step = list_step(&pad, k);
             if (step) {
@@ -506,7 +533,7 @@ int main(int argc, char *argv[]) {
             k &= ~(u64)HidNpadButton_A;
         }
         if (k & HidNpadButton_B) {
-            if (g_v.screen == S_MAIN || (g_v.screen == S_ERROR && g_v.fatal)) break;
+            if (g_v.screen == S_MAIN || g_v.screen == S_DISCLAIMER || (g_v.screen == S_ERROR && g_v.fatal)) break;
             if (g_v.screen != S_RESTART) audio_play(SND_BACK);
             back();
         }
