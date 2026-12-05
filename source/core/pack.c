@@ -5,6 +5,7 @@
 #include "yaz0.h"
 #include "sarc.h"
 #include "delta.h"
+#include "texops.h"
 
 bool pack_parse(Pack *p, const uint8_t *d, size_t n) {
     memset(p, 0, sizeof *p);
@@ -49,6 +50,24 @@ void pack_free(Pack *p) {
 
 static bool fail(const char **why, const char *w) { *why = w; return false; }
 
+static bool apply_textures(const PackOp *op, const uint8_t *stock, size_t n, Buf *out, const char **why) {
+    if (op->size < 4) return fail(why, "textures op");
+    uint32_t dl = rd32le(op->data);
+    if (4 + (size_t)dl + 2 > op->size) return fail(why, "textures op");
+    if (!delta_apply(stock, n, op->data + 4, dl, out)) return fail(why, "delta");
+    size_t o = 4 + dl;
+    uint16_t count = rd16le(op->data + o); o += 2;
+    for (uint16_t k = 0; k < count; k++) {
+        if (o + 3 > op->size) return fail(why, "textures op");
+        int id = op->data[o]; uint16_t nl = rd16le(op->data + o + 1); o += 3;
+        char name[128];
+        if (nl >= sizeof name || o + nl > op->size) return fail(why, "textures op");
+        memcpy(name, op->data + o, nl); name[nl] = 0; o += nl;
+        if (!texop_apply(id, name, stock, n, out->p, out->n, why)) return false;
+    }
+    return true;
+}
+
 static bool build_szs(const PackTarget *t, const uint8_t *stock, size_t n, Buf *out, const char **why) {
     Buf dec = {0}, sar = {0};
     Sarc s;
@@ -64,8 +83,7 @@ static bool build_szs(const PackTarget *t, const uint8_t *stock, size_t n, Buf *
         if (i < 0) { ok = fail(why, "file not in archive"); break; }
         if (op->type == OP_DELTA)
             ok = delta_apply(dec.p + s.e[i].start, s.e[i].end - s.e[i].start, op->data, op->size, &bufs[i]) || fail(why, "delta");
-        else
-            ok = fail(why, "texture ops not implemented");
+        else ok = apply_textures(op, dec.p + s.e[i].start, s.e[i].end - s.e[i].start, &bufs[i], why);
         files[i] = bufs[i].p; sizes[i] = bufs[i].n;
     }
     ok = ok && (sarc_repack(&s, files, sizes, &sar) || fail(why, "sarc repack"));

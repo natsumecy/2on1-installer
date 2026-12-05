@@ -7,9 +7,11 @@ Pack (little-endian):
     decompressed payload), u32 op count, ops:
       u8 type (0 DELTA, 1 TEXTURES), u16 name length, name (file inside the archive; empty
       for RAW/ZCMP), u32 data length, data
-DELTA data is a tools/delta.py delta. Textures (type 1) are generated on the console; until then
---private-textures ships them as deltas, which carries console-derived data: such a pack is for
-testing only and must never be published.
+DELTA data is a tools/delta.py delta. TEXTURES (a BNTX with stock-derived textures, tools/texops.py):
+  u32 delta length, delta from the stock BNTX to a template (the output with those textures
+  blanked), u16 count, then per texture: u8 op (source/core/texops.h), u16 name length, name.
+--private-textures ships BNTX files as plain deltas instead (console-derived data: testing only,
+never publish).
 
 usage: mkpack.py <2on1-ui> <stock-romfs> <basic-out> <out.pack> [--private-textures]
 """
@@ -20,7 +22,8 @@ private = '--private-textures' in sys.argv
 sys.path.insert(0, ui)
 sys.path.insert(0, os.path.dirname(__file__))
 import delta
-from twoonone.formats import yaz0, sarc
+from texops import OPS
+from twoonone.formats import yaz0, sarc, bntx
 
 root = os.path.join(built, 'atmosphere', 'contents')
 SZS, RAW, ZCMP = 0, 1, 2
@@ -29,6 +32,27 @@ SZS, RAW, ZCMP = 0, 1, 2
 def op(kind, name, data):
     n = name.encode()
     return struct.pack('<BH', kind, len(n)) + n + struct.pack('<I', len(data)) + data
+
+
+def template(stock_bntx, out_bntx):
+    """The output BNTX with its stock-derived textures blanked, and those textures' (name, op)."""
+    tpl = bytearray(out_bntx)
+    derived = []
+    for t in bntx.textures(out_bntx):
+        o = OPS.get(t['name'])
+        if o is None or bntx.raw(out_bntx, t) == bntx.raw(stock_bntx, bntx.texture(stock_bntx, t['name'])):
+            continue
+        if o == 4:                                   # start ring atlas: only cell 0 is stock-derived
+            bh = 1 << (t['layout'] & 7)
+            gw = ((t['w'] + 3) // 4 * 8 + 63) // 64
+            for by in range(32):
+                for bx in range(32):
+                    a = t['data'] + bntx._gob(bx * 8, by, gw, bh)
+                    tpl[a:a + 8] = bytes(8)
+        else:
+            tpl[t['data']:t['data'] + t['size']] = bytes(t['size'])
+        derived.append((t['name'], o))
+    return bytes(tpl), derived
 
 
 targets, literal = [], 0
@@ -47,7 +71,15 @@ for d, _, fs in sorted(os.walk(root)):
                 if b.get(name) == v:
                     continue
                 if name.endswith('.bntx') and not private:
-                    raise SystemExit('textures need the on-console generator (or --private-textures)')
+                    tpl, derived = template(b[name], v)
+                    dd = delta.encode(b[name], tpl)
+                    literal += delta.literal_bytes(dd)
+                    body = struct.pack('<I', len(dd)) + dd + struct.pack('<H', len(derived))
+                    for n, o in derived:
+                        nb = n.encode()
+                        body += struct.pack('<BH', o, len(nb)) + nb
+                    ops.append(op(1, name, body))
+                    continue
                 dd = delta.encode(b[name], v)
                 literal += delta.literal_bytes(dd)
                 ops.append(op(0, name, dd))
