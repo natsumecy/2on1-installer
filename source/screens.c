@@ -158,11 +158,11 @@ static const char *PART_HELP[PART_COUNT] = {
     "The on-screen keyboards.",
     "Choosing a user, and the parental controls\nPIN entry.",
     "amiibo settings, data management, error\nscreens, network connection, first-time\nsetup and Mii Maker.",
-    "HOME's sounds, made from your own\nsuccessor files and matched to the\nloudness of the console's sounds.",
-    "The user page's sounds, made from your\nown successor files.",
-    "Notification and quick settings sounds,\nmade from your own successor files.",
-    "The successor's navigation icons with their\npress animations, the online service mark,\ngame card and screen header icons, drawn\nfrom your own successor files.\n\nThey go on the screens chosen above.",
-    "The clock and battery digits of HOME, the\nlock screen, quick settings and the\ncontroller screens in the successor's HUD\nfont, drawn from your own successor files.\n\nThey go on the screens chosen above."};
+    "HOME's sounds, made from your own\nSwitch 2 files and matched to the\nloudness of the console's sounds.",
+    "The user page's sounds, made from your\nown Switch 2 files.",
+    "Notification and quick settings sounds,\nmade from your own Switch 2 files.",
+    "The Switch 2's navigation icons with their\npress animations, the online service mark,\ngame card and screen header icons, drawn\nfrom your own Switch 2 files.\n\nThey go on the screens chosen above.",
+    "The clock and battery digits of HOME, the\nlock screen, quick settings and the\ncontroller screens in the Switch 2's HUD\nfont, drawn from your own Switch 2 files.\n\nThey go on the screens chosen above."};
 
 #define PRO_ROWS 5
 static const int PRO_ITEMS[PRO_ROWS] = {PART_ICONS, PART_HUD, PART_SND_HOME, PART_SND_USER, PART_SND_OVERLAY};
@@ -217,7 +217,7 @@ static void parts_screen(const View *v, bool focus) {
             if (focus) cursor(v, LIST_X, y, PL_W, ROW_H, 10);
         }
         if (item == ITEM_INSTALL) { ui_text_center(LIST_X + PL_W / 2, y + 41, 24, ACCENT, "Install"); continue; }
-        if (item == ITEM_NS2) { ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : SUB, "Successor files"); continue; }
+        if (item == ITEM_NS2) { ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : SUB, "Switch 2 files"); continue; }
         ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : FG, PART_NAME[item]);
         int tx = LIST_X + PL_W - 30 - 52;
         if (item >= PART_SND_HOME) {                       // Pro tag
@@ -239,7 +239,7 @@ static void parts_screen(const View *v, bool focus) {
         int k = chosen_layouts(v), snd = !!(v->parts & PARTS_SOUND), ico = k && (v->parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD)));
         ui_text(PPANE_X, 152, 30, FG, "Install");
         char what[96];
-        const char *extra = ico && snd ? ",\nthe successor look and the sounds" : ico ? "\nwith the successor look" : snd ? " and the sounds" : "";
+        const char *extra = ico && snd ? ",\nthe Switch 2 look and the sounds" : ico ? "\nwith the Switch 2 look" : snd ? " and the sounds" : "";
         if (k == 12) snprintf(what, sizeof what, "Every screen%s", extra);
         else if (k) snprintf(what, sizeof what, "%d of 12 screens%s", k, extra);
         else snprintf(what, sizeof what, "Sounds only");
@@ -247,7 +247,7 @@ static void parts_screen(const View *v, bool focus) {
         else snprintf(t, sizeof t, "%s.\n\nScreens not chosen stay (or go back to)\nstock. The files installed now are backed\nup first.", what);
         paragraph(PPANE_X, 200, 22, 34, SUB, t, false);
     } else if (item == ITEM_NS2) {
-        ui_text(PPANE_X, 152, 30, FG, "Successor files");
+        ui_text(PPANE_X, 152, 30, FG, "Switch 2 files");
         paragraph(PPANE_X, 200, 22, 34, SUB, "Files in sdmc:/2on1/ns2:", false);
         ns2_table(v, PPANE_X, 250, PANE_R);
     } else {
@@ -290,6 +290,18 @@ static void backups_screen(const View *v, bool focus) {
     ui_text(PANE_X, 152, 30, FG, s);
     paragraph(PANE_X, 200, 22, 34, SUB,
               "The 2on1 files that were on the SD card just\nbefore this time.\n\n\xee\x83\xa0  Restore: put them back (the console restarts).\n\xee\x83\xa2  Delete: remove this backup from the SD card.", false);
+    const char *bfw = v->backup_fw ? v->backup_fw[v->backup_sel] : "";
+    bool same = bfw[0] && v->fw && !strcmp(bfw, v->fw);
+    int y = 448;
+    ui_rect(PANE_X, y, PANE_R - PANE_X, 58, 14, PLATE);
+    ui_text(PANE_X + 24, y + 37, 22, FG, "Made on system version");
+    ui_text_right(PANE_R - 24, y + 37, 22, same ? SUB : WARN, bfw[0] ? bfw : "Not recorded");
+    if (!same) {
+        char note[96];
+        if (bfw[0]) snprintf(note, sizeof note, "This console now runs %s.", v->fw ? v->fw : "?");
+        else snprintf(note, sizeof note, "Made by an older installer version.");
+        ui_text(PANE_X + 24, y + 96, 20, SUB, note);
+    }
     Hint h[] = {{'X', "Delete"}, {'A', "Restore"}, {'B', "Back"}};
     footer(h, 3, NULL);
 }

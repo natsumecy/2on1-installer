@@ -360,11 +360,11 @@ static bool amiibo_logo(const uint8_t *s, size_t sn, const Tex *st, uint8_t *out
 bool texop_apply(int op, const char *name, const uint8_t *stock, size_t sn, uint8_t *out, size_t on, const char **why) {
     Tex st, ot;
     if (op == TEXOP_NS2) {
-        if (!g_art) return fail(why, "successor icons not loaded");
+        if (!g_art) return fail(why, "Switch 2 icons not loaded");
         return ns2art_texture(g_art, name, out, on, why);
     }
     if (op == TEXOP_HUD) {
-        if (!g_hud) return fail(why, "successor HUD font not loaded");
+        if (!g_hud) return fail(why, "Switch 2 HUD font not loaded");
         return ns2hud_texture(g_hud, name, out, on, why);
     }
     if (!tex_find(stock, sn, name, &st)) return fail(why, "texture not in stock");

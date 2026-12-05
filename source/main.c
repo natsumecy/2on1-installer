@@ -30,7 +30,7 @@ static NcmContentMetaDatabase g_db;
 static NcmContentStorage g_cs;
 static Romfs g_rom;
 static u64 g_rom_tid;
-static char g_fw[32], g_message[320], g_backups[16][32];
+static char g_fw[32], g_message[512], g_backups[16][32], g_backup_fw[16][16];
 static View g_v;
 static Ns2Report g_ns2;
 static ProInputs g_snd;                          // made when a Pro part is installed
@@ -76,6 +76,7 @@ static void refresh_state(void) {
     Env e = {"sdmc:"};
     g_v.state = install_state(&e, &g_pack);
     g_v.nbackups = list_backups(&e, g_backups, 16);
+    for (int i = 0; i < g_v.nbackups; i++) backup_system(&e, g_backups[i], g_backup_fw[i], sizeof g_backup_fw[i]);
     if (g_v.backup_sel >= g_v.nbackups) g_v.backup_sel = g_v.nbackups ? g_v.nbackups - 1 : 0;
 }
 
@@ -104,7 +105,7 @@ static bool load_successor_sounds(const char **why) {
         char path[256];
         snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[k ? NS2_OVL_SND : NS2_SYS_SND]);
         FILE *f = fopen(path, "rb");
-        if (!f) { *why = "Cannot read the successor sound files."; return false; }
+        if (!f) { *why = "Cannot read the Switch 2 sound files."; return false; }
         fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
         uint8_t *raw = malloc(rn ? rn : 1);
         bool ok = raw && fread(raw, 1, rn, f) == rn;
@@ -112,7 +113,7 @@ static bool load_successor_sounds(const char **why) {
         uint8_t *out = NULL;
         ok = ok && ns2_unzstd(raw, rn, &out, n);
         free(raw);
-        if (!ok) { *why = "Cannot read the successor sound files."; return false; }
+        if (!ok) { *why = "Cannot read the Switch 2 sound files."; return false; }
         *d = out;
     }
     return true;
@@ -125,7 +126,7 @@ static bool load_successor_icons(const char **why) {
     char path[256];
     snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[NS2_LAYOUT]);
     FILE *f = fopen(path, "rb");
-    if (!f) { *why = "Cannot read the successor layout file."; return false; }
+    if (!f) { *why = "Cannot read the Switch 2 layout file."; return false; }
     fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *raw = malloc(rn ? rn : 1), *lay = NULL;
     size_t ln = 0, bn = 0;
@@ -135,7 +136,7 @@ static bool load_successor_icons(const char **why) {
     free(raw);
     const uint8_t *b = ok ? ns2_member(lay, ln, "__Combined.bntx", &bn) : NULL;
     Ns2Art *a = b ? malloc(sizeof *a) : NULL;
-    const char *w = "Cannot read the successor layout file.";
+    const char *w = "Cannot read the Switch 2 layout file.";
     ok = a && ns2art_make(a, b, bn, &w);
     free(lay);
     if (!ok) { free(a); *why = w; return false; }
@@ -151,7 +152,7 @@ static bool load_successor_font(const char **why) {
     char path[256];
     snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[NS2_FONT]);
     FILE *f = fopen(path, "rb");
-    *why = "Cannot read the successor font file.";
+    *why = "Cannot read the Switch 2 font file.";
     if (!f) return false;
     fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *raw = malloc(rn ? rn : 1), *arc = NULL, *ttf = NULL;
@@ -182,7 +183,7 @@ static int count_bits(uint32_t m) { int n = 0; for (; m; m &= m - 1) n++; return
 
 static void confirm_install(void) {
     if (!(g_v.parts & (PARTS_LAYOUT | PARTS_SOUND))) {
-        show(S_INFO, g_v.parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD)) ? "The successor icons and digits go on the screens\nyou choose: choose at least one screen." : "Choose at least one screen.");
+        show(S_INFO, g_v.parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD)) ? "The Switch 2 icons and digits go on the screens\nyou choose: choose at least one screen." : "Choose at least one screen.");
         return;
     }
     int k = count_bits(g_v.parts & PARTS_LAYOUT);
@@ -190,9 +191,9 @@ static void confirm_install(void) {
     char what[96];
     if (k == 12) snprintf(what, sizeof what, "2on1 UI");
     else if (k) snprintf(what, sizeof what, "%d of the 12 screens of 2on1 UI", k);
-    else snprintf(what, sizeof what, "The successor sounds");
+    else snprintf(what, sizeof what, "The Switch 2 sounds");
     show(S_CONFIRM_INSTALL, "%s%s will be built from this console's system files and installed.\n\n%s\nThe console restarts afterwards.",
-         what, ico && snd && k ? " with the successor look and sounds" : ico ? " with the successor look" : k && snd ? " and the sounds" : "",
+         what, ico && snd && k ? " with the Switch 2 look and sounds" : ico ? " with the Switch 2 look" : k && snd ? " and the sounds" : "",
          g_v.state == STATE_NONE ? "No theme files are in the way." :
          g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
          "The files there now (another 2on1 version, or a theme\nfrom another tool) are backed up first.");
@@ -203,13 +204,13 @@ static void run(Screen what) {
     int k = what == S_CONFIRM_INSTALL ? 0 : what == S_CONFIRM_REMOVE ? 1 : 2;
     char st[32];
     stamp(st);
-    Env e = {"sdmc:", sha1_fn, read_stock, NULL, progress, (void *)titles[k], st};
+    Env e = {"sdmc:", sha1_fn, read_stock, NULL, progress, (void *)titles[k], st, false, g_fw};
     const char *why = "";
     char name[32];
     snprintf(name, sizeof name, "%s", g_backups[g_v.backup_sel]);
     if (k == 0 && (g_v.parts & PARTS_SOUND) && !load_successor_sounds(&why)) { show(S_ERROR, "%s", why); return; }
     if (k == 0 && (g_v.parts & PART_BIT(PART_ICONS)) && (g_v.parts & PARTS_LAYOUT)) {
-        progress((void *)titles[0], 0, 1, "drawing the successor icons");
+        progress((void *)titles[0], 0, 1, "drawing the Switch 2 icons");
         if (!load_successor_icons(&why)) { show(S_ERROR, "%s", why); return; }
     }
     if (k == 0 && (g_v.parts & PART_BIT(PART_HUD)) && (g_v.parts & PARTS_LAYOUT) && !load_successor_font(&why)) {
@@ -314,7 +315,15 @@ static bool activate(void) {                     // false = leave the app
     case S_BACKUPS:
         if (g_v.nbackups) {
             pretty(g_backups[g_v.backup_sel], d, sizeof d);
-            show(S_CONFIRM_RESTORE, "The 2on1 files installed now are replaced\nby the files of the backup from\n%s.\n\nThe console restarts afterwards.", d);
+            const char *bfw = g_backup_fw[g_v.backup_sel];
+            char warn[200] = "";
+            if (!bfw[0])
+                snprintf(warn, sizeof warn, "\n\nThis backup does not say which system version it was made on. "
+                         "Restore it only if it is from %s.", g_fw);
+            else if (strcmp(bfw, g_fw))
+                snprintf(warn, sizeof warn, "\n\nThis backup was made on system %s, this console now runs %s. "
+                         "Files made for another version can stop HOME from starting.", bfw, g_fw);
+            show(S_CONFIRM_RESTORE, "The 2on1 files installed now are replaced by the files of the backup from %s.%s\n\nThe console restarts afterwards.", d, warn);
         }
         break;
     case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE:
@@ -385,6 +394,7 @@ int main(int argc, char *argv[]) {
     if (R_SUCCEEDED(setsysInitialize())) { setsysGetColorSetId(&theme); setsysExit(); }
     g_v.light = theme == ColorSetId_Light;
     g_v.backups = (const char (*)[32])g_backups;
+    g_v.backup_fw = (const char (*)[16])g_backup_fw;
     g_v.message = g_message;
     char err[256];
     if (!prepare(err, sizeof err)) { show(S_ERROR, "%s", err); g_v.fatal = true; }

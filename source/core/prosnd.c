@@ -529,23 +529,23 @@ static bool replace_waves(uint8_t *data, const uint8_t *stock, size_t n, const S
     bool ok = false;
     if (wc < t->cnt || sc < t->cnt || !rep || !nw) { *why = "sound archive: unexpected wave archive"; goto done; }
     size_t silence;
-    if (!bars_wav(bars, PROSND_SILENCE_SOURCE, &silence)) { *why = "a successor sound is missing"; goto done; }
+    if (!bars_wav(bars, PROSND_SILENCE_SOURCE, &silence)) { *why = "a Switch 2 sound is missing"; goto done; }
     for (int wi = 0; wi < t->cnt; wi++) {
         if (!t->has[wi]) continue;
         bool loop;
         if (!fwav_loop(data + co + wf[wi].off, wf[wi].size, &loop)) { *why = "sound archive: bad wave"; goto done; }
         if (!t->ns2[wi]) {
-            if (!fwav_from_bwav(bars, silence, 0.0, loop, &rep[wi])) { *why = "successor sound not readable"; goto done; }
+            if (!fwav_from_bwav(bars, silence, 0.0, loop, &rep[wi])) { *why = "Switch 2 sound not readable"; goto done; }
             continue;
         }
         size_t wav;
         Pcm ref, nwp;
-        if (!bars_wav(bars, t->ns2[wi], &wav)) { *why = "a successor sound is missing"; goto done; }
+        if (!bars_wav(bars, t->ns2[wi], &wav)) { *why = "a Switch 2 sound is missing"; goto done; }
         if (!fwav_pcm(stock + so + sf[wi].off, sf[wi].size, &ref)) { *why = "stock wave not readable"; goto done; }
-        if (!bwav_pcm(bars, wav, &nwp)) { pcm_free(&ref); *why = "successor sound not readable"; goto done; }
+        if (!bwav_pcm(bars, wav, &nwp)) { pcm_free(&ref); *why = "Switch 2 sound not readable"; goto done; }
         double g = match_gain(&ref, &nwp, 1.0);
         pcm_free(&ref); pcm_free(&nwp);
-        if (!fwav_from_bwav(bars, wav, g, loop, &rep[wi])) { *why = "successor sound not readable"; goto done; }
+        if (!fwav_from_bwav(bars, wav, g, loop, &rep[wi])) { *why = "Switch 2 sound not readable"; goto done; }
     }
     if (!rebuild_fwar(data + co, cs, wf, wc, rep, nw)) { *why = "the new sounds do not fit the archive"; goto done; }
     memcpy(data + co, nw, cs);
@@ -666,7 +666,7 @@ bool prosnd_overlay(int i, const uint8_t *stock, size_t n, const uint8_t *ovl_ba
     Pcm ref = {0}, nw;
     *why = "overlay sound not readable";
     if (i < 0 || i >= PROSND_OVERLAY_N || n % 2 || !n) return false;
-    if (!bars_wav(&bars, PROSND_OVERLAY[i].ns2, &wav)) { *why = "a successor overlay sound is missing"; return false; }
+    if (!bars_wav(&bars, PROSND_OVERLAY[i].ns2, &wav)) { *why = "a Switch 2 overlay sound is missing"; return false; }
     if (!bwav_pcm(&bars, wav, &nw)) return false;
     bool ok = false;
     double *v = NULL;

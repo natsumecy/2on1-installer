@@ -48,8 +48,9 @@ int main(int argc, char **argv) {
     if (!font || !ui_font(font, NULL)) { puts("font?"); return 1; }
     ui_target(px, UI_W);
     static const char backups[3][32] = {"20261205-031544", "20261205-020207", "20261204-231010"};
+    static const char backup_fw[3][16] = {"23.5.0", "23.1.0", ""};
     View base = {.screen = S_MAIN, .fw = "23.5.0", .fw_ok = true, .state = STATE_SHOWN_OTHER,
-                 .nbackups = 3, .backups = backups, .frame = 70};
+                 .nbackups = 3, .backups = backups, .backup_fw = backup_fw, .frame = 70};
     struct { const char *name; View v; } shots[] = {
         {"1-main", base},
         {"2-main-restore", base},
@@ -69,6 +70,9 @@ int main(int argc, char **argv) {
         {"P4-parts-install", base},
         {"P5-parts-confirm", base},
         {"P6-parts-light", base},
+        {"B1-backup-same", base},
+        {"B2-backup-unrecorded", base},
+        {"B3-restore-other-version", base},
     };
     static Ns2Report ok, bad;
     for (int f = 0; f < NS2_NFILES; f++) ok.state[f] = NS2_OK;
@@ -84,7 +88,7 @@ int main(int argc, char **argv) {
     shots[14].v.pro = true; shots[14].v.ns2 = &bad; shots[14].v.psel = 12;
     shots[15].v.psel = 12;
     shots[16].v.screen = S_CONFIRM_INSTALL; shots[16].v.dsel = 1; shots[16].v.psel = 12;
-    shots[16].v.message = "2on1 UI with the successor look and sounds will be built from this console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
+    shots[16].v.message = "2on1 UI with the Switch 2 look and sounds will be built from this console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
     shots[17].v.light = true; shots[17].v.pro = shots[17].v.pro_ok = true; shots[17].v.ns2 = &ok; shots[17].v.psel = 14;
     shots[1].v.sel = MAIN_RESTORE; shots[1].v.frame = 200;
     shots[2].v.screen = S_CONFIRM_INSTALL; shots[2].v.dsel = 1;
@@ -101,6 +105,10 @@ int main(int argc, char **argv) {
     shots[9].v.light = true;
     shots[10].v = shots[2].v; shots[10].v.light = true;
     shots[11].v = shots[3].v; shots[11].v.light = true;
+    shots[18].v.screen = S_BACKUPS; shots[18].v.backup_sel = 0;
+    shots[19].v.screen = S_BACKUPS; shots[19].v.backup_sel = 2;
+    shots[20].v.screen = S_CONFIRM_RESTORE; shots[20].v.backup_sel = 1;
+    shots[20].v.message = "The 2on1 files installed now are replaced by the files of the backup from 2026-12-05  02:02:07.\n\nThis backup was made on system 23.1.0, this console now runs 23.5.0. Files made for another version can stop HOME from starting.\n\nThe console restarts afterwards.";
     char path[512];
     for (size_t i = 0; i < sizeof shots / sizeof *shots; i++) {
         screens_draw(&shots[i].v);

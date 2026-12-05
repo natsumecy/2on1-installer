@@ -21,6 +21,7 @@ typedef struct {
     int sel;                         // main menu item
     int backup_sel, nbackups;
     const char (*backups)[32];       // "YYYYMMDD-HHMMSS", newest first
+    const char (*backup_fw)[16];     // system version each backup was made on ("" = not recorded)
     int dsel;                        // dialog button: 0 = cancel (left), 1 = confirm (right)
     const char *fw;                  // "23.5.0"
     bool fw_ok;

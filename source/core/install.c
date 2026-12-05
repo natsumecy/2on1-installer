@@ -91,7 +91,27 @@ static bool backup(const Env *e, const Pack *p, const char *name, int *count) {
         snprintf(dst, sizeof dst, "%s/2on1/backups/%s/atmosphere/contents/%.16s/fsmitm.flag", e->root, name, p->managed[i]);
         if (exists(src) && !exists(dst) && !copy_file(src, dst)) return false;
     }
+    snprintf(dst, sizeof dst, "%s/2on1/backups/%s", e->root, name);
+    if (e->system && exists(dst)) {                          // which system the files were made for
+        char info[64];
+        int l = snprintf(info, sizeof info, "system %s\n", e->system);
+        snprintf(dst, sizeof dst, "%s/2on1/backups/%s/info.txt", e->root, name);
+        if (!write_all(dst, info, (size_t)l)) return false;
+    }
     return true;
+}
+
+void backup_system(const Env *e, const char *name, char *out, size_t n) {
+    char path[PATHMAX], t[64];
+    uint8_t *d; size_t dn;
+    out[0] = 0;
+    snprintf(path, sizeof path, "%s/2on1/backups/%s/info.txt", e->root, name);
+    if (!read_all(path, &d, &dn)) return;
+    snprintf(t, sizeof t, "%.*s", (int)(dn < 63 ? dn : 63), (const char *)d);
+    free(d);
+    if (strncmp(t, "system ", 7)) return;
+    size_t k = strcspn(t + 7, "\r\n");
+    snprintf(out, n, "%.*s", (int)k, t + 7);
 }
 
 static bool remove_managed(const Env *e, const Pack *p) {
@@ -191,9 +211,9 @@ static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t 
 bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs *snd, const char **why) {
     char staging[PATHMAX], path[PATHMAX], dst[PATHMAX];
     if (parts & PARTS_LAYOUT) parts |= PART_BIT(PART_BASE);
-    if ((parts & PARTS_SOUND) && (!snd || !snd->sys || !snd->ovl)) return fail(why, "the successor sound files are missing");
-    if ((parts & PART_BIT(PART_ICONS)) && (!snd || !snd->art)) return fail(why, "the successor icons are missing");
-    if ((parts & PART_BIT(PART_HUD)) && (!snd || !snd->hud)) return fail(why, "the successor HUD font is missing");
+    if ((parts & PARTS_SOUND) && (!snd || !snd->sys || !snd->ovl)) return fail(why, "the Switch 2 sound files are missing");
+    if ((parts & PART_BIT(PART_ICONS)) && (!snd || !snd->art)) return fail(why, "the Switch 2 icons are missing");
+    if ((parts & PART_BIT(PART_HUD)) && (!snd || !snd->hud)) return fail(why, "the Switch 2 HUD font is missing");
     uint32_t pro_mask = (parts & PART_BIT(PART_ICONS) ? PRO_ICONS : 0) | (parts & PART_BIT(PART_HUD) ? PRO_HUD : 0);
     Job *jobs = calloc(p->count + 2 + prosnd_overlay_count(), sizeof *jobs);
     int nj = 0;

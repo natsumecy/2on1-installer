@@ -484,7 +484,7 @@ bool ns2art_make(Ns2Art *A, const uint8_t *bntx, size_t n, const char **why) {
     memset(A, 0, sizeof *A);
     static uint8_t icon[7][56 * 64];
     for (int i = 0; i < 7; i++)
-        if (!ns2art_icon_alpha(bntx, n, i, icon[i])) return fail(why, "successor nav icon");
+        if (!ns2art_icon_alpha(bntx, n, i, icon[i])) return fail(why, "Switch 2 nav icon");
     ctrl_cell0(icon[I_CTRL], A->ctrl0);
     icon_cell(icon[I_PVR], 4, A->pvr0);
     icon_cell(icon[I_NEWS], 8, A->news0);
@@ -568,7 +568,7 @@ static const struct { const char *name; int fmt; } KNOWN[] = {
 bool ns2art_texture(const Ns2Art *A, const char *name, uint8_t *out, size_t on, const char **why) {
     int k = -1;
     for (int i = 0; i < N(KNOWN); i++) if (!strcmp(KNOWN[i].name, name)) k = i;
-    if (k < 0) return fail(why, "not a successor texture");
+    if (k < 0) return fail(why, "not a Switch 2 texture");
     Tex t;
     if (!tex_find(out, on, name, &t) || (int)(t.fmt >> 8) != KNOWN[k].fmt || t.mips != 1) return fail(why, "template texture");
     uint32_t bpe = KNOWN[k].fmt == 0x0b ? 4 : KNOWN[k].fmt == 0x1d ? 8 : 16, div = KNOWN[k].fmt == 0x0b ? 1 : 4;

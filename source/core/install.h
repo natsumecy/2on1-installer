@@ -13,6 +13,7 @@ typedef struct {
     ProgressFn progress; void *progress_ctx;
     const char *stamp;       // backup folder name, e.g. "20261205-021500"
     bool pro_strict;         // Pro files must equal the reference build (tests)
+    const char *system;      // system version, e.g. "23.5.0": written into each new backup (info.txt)
 } Env;
 
 enum { STATE_NONE = 0, STATE_BASIC = 1, STATE_OTHER = 2 };
@@ -42,4 +43,6 @@ bool restore_backup(const Env *e, const Pack *p, const char *name, const char **
 // Delete backup <name>; <root>/2on1 itself goes when nothing is left in it.
 bool delete_backup(const Env *e, const char *name, const char **why);
 // Backup folder names, newest first. Returns the count (at most max).
+// System version a backup was made on ("" if it was made before backups recorded it).
+void backup_system(const Env *e, const char *name, char *out, size_t n);
 int list_backups(const Env *e, char names[][32], int max);

@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
     Pack p;
     if (!slurp(argv[1], &pd, &pn) || !pack_parse(&p, pd, pn)) { puts("bad pack"); return 2; }
     g_stock = argv[2];
-    Env e = {argv[3], sha1, reader, NULL, NULL, NULL, "20261205-000001", true};
+    Env e = {argv[3], sha1, reader, NULL, NULL, NULL, "20261205-000001", true, "23.5.0"};
     const char *why = "";
     const char *step = argv[4];
     printf("state before: %d\n", install_state(&e, &p));
