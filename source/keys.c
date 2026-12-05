@@ -51,3 +51,20 @@ bool keys_from_file(Keys *k, const char *path) {
     fclose(f);
     return k->have_header;
 }
+
+Result keys_decrypt_entry(const Keys *k, u8 index, u8 gen, const u8 *enc, u8 *out) {
+    if (index > 2) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    if (k->spl) {
+        if (!k->have_source[index]) return MAKERESULT(Module_Libnx, LibnxError_NotFound);
+        u8 kek[0x10];
+        Result rc = splCryptoGenerateAesKek(k->kaek_source[index], gen, 0, kek);
+        if (R_FAILED(rc)) return rc;
+        return splCryptoGenerateAesKey(kek, enc, out);
+    }
+    u8 g = gen ? gen - 1 : 0;
+    if (!(k->have_kak[index] & (1u << g))) return MAKERESULT(Module_Libnx, LibnxError_NotFound);
+    Aes128Context ecb;
+    aes128ContextCreate(&ecb, k->key_area_key[index][g], false);
+    aes128DecryptBlock(&ecb, out, enc);
+    return 0;
+}
