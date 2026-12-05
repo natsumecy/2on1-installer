@@ -1,6 +1,9 @@
 # 2on1 Installer
 
-![2on1 UI](docs/cover.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/cover-dark.png">
+  <img alt="2on1 UI" src="docs/cover-light.png">
+</picture>
 
 > Unofficial fan project, not affiliated with Nintendo. Use at your own risk.
 > **Tested on firmware 23.5.0 only**: the app checks every system file before it builds anything and
