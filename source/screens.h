@@ -2,16 +2,19 @@
 // View (no libnx), so tests/host_ui.c can render every screen to PNG on a PC.
 #pragma once
 #include <stdbool.h>
+#include <stddef.h>
 #include "core/ns2.h"
 #include "core/parts.h"
 
 typedef enum {
     S_MAIN, S_BACKUPS, S_PARTS,                              // list screens
     S_CONFIRM_INSTALL, S_CONFIRM_REMOVE, S_CONFIRM_RESTORE, S_CONFIRM_DELETE,   // two-button dialogs
-    S_PROGRESS, S_RESTART, S_ERROR, S_INFO                   // one-button dialogs (S_INFO: a note)
+    S_PROGRESS, S_RESTART, S_ERROR, S_INFO, S_ABOUT          // one-button dialogs (S_INFO: a note on the parts screen)
 } Screen;
 
-enum { MAIN_INSTALL, MAIN_RESTORE, MAIN_REMOVE, MAIN_ABOUT, MAIN_EXIT, MAIN_COUNT };
+// Every row opens the next step (a screen or a confirmation); About is Y, Exit is +.
+enum { MAIN_INSTALL, MAIN_RESTORE, MAIN_REMOVE, MAIN_COUNT };
+extern const char *const SCREENS_ABOUT;
 // rows of the parts screen besides the parts themselves
 enum { ITEM_NS2 = 100, ITEM_INSTALL = 101 };
 enum { STATE_SHOWN_NONE, STATE_SHOWN_BASIC, STATE_SHOWN_OTHER };
@@ -40,6 +43,8 @@ typedef struct {
 } View;
 
 void screens_draw(const View *v);
+// The check of sdmc:/2on1/ns2 as dialog text (one line per file).
+void screens_ns2_text(const View *v, char *out, size_t n);
 // Touch: index of the list item or dialog button under (x, y), or -1.
 int screens_hit(const View *v, int x, int y);
 // Parts screen rows: the layout parts, the Pro parts (or a status row) when v->pro, Install.

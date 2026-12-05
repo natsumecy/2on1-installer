@@ -7,9 +7,13 @@ the console's own system files, and installs it. It can also restore or delete b
 2on1 UI. The interface follows the successor's System Settings style and the
 console's light or dark theme.
 
+**No system file is changed.** Everything 2on1 UI installs lives on the SD card (in
+`atmosphere/contents`), and Atmosphère loads it at boot. Remove 2on1 UI and the console is stock
+again.
+
 > **Not related to NXThemes Installer.** 2on1 UI is an independent project. It has nothing to do
-> with NXThemes Installer or any other theme tool, and it is not built on them. Because both write
-> the same system files, **do not mix them**: remove other themes before installing 2on1 UI, and
+> with NXThemes Installer or any other theme tool, and it is not built on them. Because both replace
+> the same files on the SD card, **do not mix them**: remove other themes before installing 2on1 UI, and
 > remove 2on1 UI before applying a theme with another tool.
 >
 > 本项目与 NXThemes Installer 及其他主题工具无关，也不基于它们制作。两者会改写同一批系统文件，

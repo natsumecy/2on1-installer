@@ -42,13 +42,14 @@ static const Pal *P = &DARK;
 #define DLG_W 720
 #define DLG_BTN_H 78
 
-static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install 2on1 UI", "Restore a backup", "Remove 2on1", "About", "Exit"};
+static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install 2on1 UI", "Restore a backup", "Remove 2on1"};
 static const char *MAIN_HELP[MAIN_COUNT] = {
-    "Builds 2on1 UI from this console's own\nsystem files and installs it. Choose the\nscreens you want; the rest stay stock.\nWorks with both the light and dark themes.\n\nThe files installed now are backed up first,\nso you can always go back.",
+    "Builds 2on1 UI from this console's own\nsystem files and installs it. Choose the\nscreens you want; the rest stay stock.\n\nNo system file is changed: Atmosph\xc3\xa8re loads\nthe new files from the SD card at boot. The\nfiles installed now are backed up first.",
     "Puts back the files saved before an install\nor a removal.\n\nBackups live in sdmc:/2on1/backups.\nYou can delete old ones there with \xee\x83\xa2.",
-    "Removes every 2on1 file so HOME looks\nstock again.\n\nThe files are backed up first.",
-    "2on1 UI is an independent project. It is not\nrelated to NXThemes Installer or any other\ntheme tool, and is not built on them.\n\nThey change the same system files, so do not\nmix them: remove other themes before installing\n2on1 UI, and remove 2on1 UI before using\nanother theme tool.\n\nLight and dark themes are fully supported.\nMIT licence \xc2\xb7 github.com/natsumecy/2on1-ui",
-    "Back to the homebrew menu."};
+    "Removes every 2on1 file so HOME looks\nstock again.\n\nThe files are backed up first."};
+const char *const SCREENS_ABOUT = "2on1 UI lives on the SD card: Atmosph\xc3\xa8re loads it at boot, and no system file is changed. Remove it and the console is stock again.\n\n"
+    "An independent project, not related to NXThemes Installer or other theme tools. They change the same files, so do not mix them: remove one before using another.\n\n"
+    "Light and dark themes are fully supported.\nMIT licence \xc2\xb7 github.com/natsumecy/2on1-ui";
 
 static float phase(const View *v) { return (v->frame % LOOP) * 360.0f / LOOP; }
 
@@ -204,6 +205,19 @@ static void ns2_table(const View *v, int x, int y, int r) {
     }
 }
 
+void screens_ns2_text(const View *v, char *out, size_t n) {
+    static const char *LABEL[NS2_NFILES] = {"HUD font", "HOME layout", "System sounds", "Overlay sounds"};
+    size_t o = (size_t)snprintf(out, n, "The Switch 2 parts appear once all four files from your own Switch 2 are in sdmc:/2on1/ns2 and pass the check.\n");
+    for (int f = 0; f < NS2_NFILES && o < n; f++) {
+        Ns2State st = v->ns2 ? v->ns2->state[f] : NS2_ABSENT;
+        if (st == NS2_OK) o += (size_t)snprintf(out + o, n - o, "\n%s: OK", LABEL[f]);
+        else if (st == NS2_INCOMPLETE)
+            o += (size_t)snprintf(out + o, n - o, "\n%s: %d %s missing", LABEL[f], v->ns2->missing[f], f == NS2_LAYOUT ? "textures" : "sounds");
+        else o += (size_t)snprintf(out + o, n - o, "\n%s: %s", LABEL[f], v->ns2 ? v->ns2->detail[f] : "?");
+    }
+    if (o < n) snprintf(out + o, n - o, "\n\nFix the files marked above, then open this app again.");
+}
+
 static int chosen_layouts(const View *v) { int n = 0; for (int k = PART_HOME; k <= PART_OTHER; k++) n += !!(v->parts & PART_BIT(k)); return n; }
 
 static void parts_screen(const View *v, bool focus) {
@@ -217,7 +231,11 @@ static void parts_screen(const View *v, bool focus) {
             if (focus) cursor(v, LIST_X, y, PL_W, ROW_H, 10);
         }
         if (item == ITEM_INSTALL) { ui_text_center(LIST_X + PL_W / 2, y + 41, 24, ACCENT, "Install"); continue; }
-        if (item == ITEM_NS2) { ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : SUB, "Switch 2 files"); continue; }
+        if (item == ITEM_NS2) {                            // status: opens the check's details
+            ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : FG, "Switch 2 files");
+            ui_text_right(LIST_X + PL_W - 30, y + 41, 22, WARN, "Needs attention");
+            continue;
+        }
         ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : FG, PART_NAME[item]);
         int tx = LIST_X + PL_W - 30 - 52;
         if (item >= PART_SND_HOME) {                       // Pro tag
@@ -255,7 +273,7 @@ static void parts_screen(const View *v, bool focus) {
         paragraph(PPANE_X, 200, 22, 34, SUB, PART_HELP[item], false);
     }
     if (item == ITEM_INSTALL) { Hint h[] = {{'A', "Install"}, {'B', "Back"}}; footer(h, 2, NULL); }
-    else { Hint h[] = {{'X', "Install"}, {'A', "Choose"}, {'B', "Back"}}; footer(h, 3, NULL); }
+    else { Hint h[] = {{'X', "Install"}, {'A', item == ITEM_NS2 ? "Details" : "Choose"}, {'B', "Back"}}; footer(h, 3, NULL); }
 }
 
 static void main_screen(const View *v, bool focus) {
@@ -265,9 +283,9 @@ static void main_screen(const View *v, bool focus) {
     ui_vline(RULE_X, HEAD_Y + 18, FOOT_Y - HEAD_Y - 36, 1, LINE);
     ui_text(PANE_X, 152, 30, FG, MAIN_ITEMS[item]);
     paragraph(PANE_X, 200, 22, 34, SUB, MAIN_HELP[item], false);
-    if (item != MAIN_ABOUT) status_rows(v, FOOT_Y - 24 - 3 * 58);
-    Hint h[] = {{'A', "OK"}, {'+', "Exit"}};
-    footer(h, 2, "2on1 UI Installer \xc2\xb7 v0.1.0");
+    status_rows(v, FOOT_Y - 24 - 3 * 58);
+    Hint h[] = {{'Y', "About"}, {'A', "Open"}, {'+', "Exit"}};
+    footer(h, 3, "2on1 UI Installer \xc2\xb7 v0.1.0");
 }
 
 static void backups_screen(const View *v, bool focus) {

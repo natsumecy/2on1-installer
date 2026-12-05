@@ -73,6 +73,7 @@ int main(int argc, char **argv) {
         {"B1-backup-same", base},
         {"B2-backup-unrecorded", base},
         {"B3-restore-other-version", base},
+        {"P7-ns2-details", base},
     };
     static Ns2Report ok, bad;
     for (int f = 0; f < NS2_NFILES; f++) ok.state[f] = NS2_OK;
@@ -101,7 +102,7 @@ int main(int argc, char **argv) {
     shots[6].v.screen = S_CONFIRM_DELETE; shots[6].v.backup_sel = 1;
     shots[6].v.message = "The backup from 2026-12-05  02:02:07\nis deleted from the SD card.\nThe files installed now are not changed.";
     shots[7].v.screen = S_ERROR; shots[7].v.message = "Could not read this console's keys.\nRun Lockpick_RCM once, then start this app again.";
-    shots[8].v.sel = MAIN_ABOUT;
+    shots[8].v.screen = S_ABOUT; shots[8].v.message = SCREENS_ABOUT;
     shots[9].v.light = true;
     shots[10].v = shots[2].v; shots[10].v.light = true;
     shots[11].v = shots[3].v; shots[11].v.light = true;
@@ -109,6 +110,9 @@ int main(int argc, char **argv) {
     shots[19].v.screen = S_BACKUPS; shots[19].v.backup_sel = 2;
     shots[20].v.screen = S_CONFIRM_RESTORE; shots[20].v.backup_sel = 1;
     shots[20].v.message = "The 2on1 files installed now are replaced by the files of the backup from 2026-12-05  02:02:07.\n\nThis backup was made on system 23.1.0, this console now runs 23.5.0. Files made for another version can stop HOME from starting.\n\nThe console restarts afterwards.";
+    static char ns2t[400];
+    shots[21].v = shots[14].v; screens_ns2_text(&shots[21].v, ns2t, sizeof ns2t);
+    shots[21].v.screen = S_INFO; shots[21].v.message = ns2t;
     char path[512];
     for (size_t i = 0; i < sizeof shots / sizeof *shots; i++) {
         screens_draw(&shots[i].v);

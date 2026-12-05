@@ -299,7 +299,6 @@ static bool activate(void) {                     // false = leave the app
         switch (g_v.sel) {
         case MAIN_INSTALL: open_parts(); break;
         case MAIN_RESTORE: refresh_state(); g_v.backup_sel = 0; g_v.screen = S_BACKUPS; break;
-        case MAIN_ABOUT: break;
         case MAIN_REMOVE:
             show(S_CONFIRM_REMOVE, "Every 2on1 file in atmosphere/contents is removed,\nso HOME looks stock again.\n\nThey are backed up first. The console restarts afterwards.");
             break;
@@ -310,6 +309,7 @@ static bool activate(void) {                     // false = leave the app
         int item = screens_parts_item(&g_v, g_v.psel);
         if (item == ITEM_INSTALL) confirm_install();
         else if (item < PART_COUNT) g_v.parts ^= PART_BIT(item);
+        else if (item == ITEM_NS2) { char t[400]; screens_ns2_text(&g_v, t, sizeof t); show(S_INFO, "%s", t); }
         break;
     }
     case S_BACKUPS:
@@ -340,6 +340,9 @@ static bool activate(void) {                     // false = leave the app
     case S_INFO:
         g_v.screen = S_PARTS;
         break;
+    case S_ABOUT:
+        g_v.screen = S_MAIN;
+        break;
     case S_ERROR:
         if (g_v.fatal) return false;
         refresh_state();
@@ -357,6 +360,7 @@ static void back(void) {
         g_v.screen = screens_under(g_v.screen); break;
     case S_ERROR: if (!g_v.fatal) { refresh_state(); g_v.screen = S_MAIN; } break;
     case S_INFO: g_v.screen = S_PARTS; break;
+    case S_ABOUT: g_v.screen = S_MAIN; break;
     default: break;
     }
 }
@@ -441,6 +445,11 @@ int main(int argc, char *argv[]) {
             audio_play(SND_DIALOG);
             k &= ~(u64)HidNpadButton_A;
         }
+        if ((k & HidNpadButton_Y) && g_v.screen == S_MAIN && !g_v.fatal) {
+            audio_play(SND_DECIDE);
+            show(S_ABOUT, "%s", SCREENS_ABOUT);
+            audio_play(SND_DIALOG);
+        }
         if ((k & HidNpadButton_X) && g_v.screen == S_PARTS) {
             audio_play(SND_DECIDE);
             confirm_install();
@@ -454,13 +463,12 @@ int main(int argc, char *argv[]) {
         }
         if (k & HidNpadButton_A) {
             Screen before = g_v.screen;
-            bool quiet = (before == S_MAIN && g_v.sel == MAIN_ABOUT) ||
-                         (before == S_PARTS && screens_parts_item(&g_v, g_v.psel) == ITEM_NS2);
+            bool quiet = false;
             bool sw = before == S_PARTS && screens_parts_item(&g_v, g_v.psel) < PART_COUNT;
             if (!quiet) audio_play(sw ? SND_FOCUS : SND_DECIDE);
             if (!activate()) break;
             bool opened = g_v.screen != before && ((g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE) ||
-                                                   g_v.screen == S_RESTART || g_v.screen == S_ERROR || g_v.screen == S_INFO);
+                                                   g_v.screen == S_RESTART || g_v.screen == S_ERROR || g_v.screen == S_INFO || g_v.screen == S_ABOUT);
             if (opened) audio_play(SND_DIALOG);
         }
         g_v.frame++;
