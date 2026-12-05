@@ -50,9 +50,9 @@ static void probe(void) {
         out("No usable sdmc:/switch/prod.keys (header_key missing)\n");
         return;
     }
-    int nkak = 0;
-    for (int i = 0; i < 0x20; i++) if (keys.have_kak & (1u << i)) nkak++;
-    out("prod.keys: header key ok, %d key area keys\n\n", nkak);
+    int n[3] = {0};
+    for (int k = 0; k < 3; k++) for (int i = 0; i < 0x20; i++) if (keys.have_kak[k] & (1u << i)) n[k]++;
+    out("prod.keys: header key ok, key area keys app %d / ocean %d / system %d\n\n", n[0], n[1], n[2]);
 
     NcmContentMetaDatabase db;
     NcmContentStorage cs;
@@ -83,7 +83,7 @@ static void probe(void) {
             unopened += nfiles;
             continue;
         }
-        out("%016llX opened\n", tid);
+        out("%016llX opened (key area %d, gen %d)\n", tid, r.key_index, r.key_gen);
         for (size_t j = i; j < TARGET_COUNT; j++) {
             if (TARGETS[j].tid != tid) continue;
             u8 *buf;
@@ -111,7 +111,7 @@ int main(int argc, char *argv[]) {
     padInitializeDefault(&pad);
     g_log = fopen("sdmc:/2on1-probe.txt", "w");
 
-    out("2on1 installer probe v4 - decrypting system NCAs (prod.keys)\n\n");
+    out("2on1 installer probe v4b - decrypting system NCAs (prod.keys)\n\n");
     probe();
     out("Report: sdmc:/2on1-probe.txt\n\nPress + to exit\n");
     if (g_log) fclose(g_log);

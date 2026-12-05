@@ -59,8 +59,10 @@ Result romfs_open(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, cons
 
     u8 gen = hdr[0x206] > hdr[0x220] ? hdr[0x206] : hdr[0x220];
     if (gen) gen--;
-    if (hdr[0x207] != 2) return fail(stage, "key area index is not system", BAD);
-    if (!(k->have_kak & (1u << gen))) return fail(stage, "missing key_area_key_system", BAD);
+    u8 kidx = hdr[0x207];
+    r->key_index = kidx; r->key_gen = hdr[0x206] > hdr[0x220] ? hdr[0x206] : hdr[0x220];
+    if (kidx > 2) return fail(stage, "unknown key area index", BAD);
+    if (!(k->have_kak[kidx] & (1u << gen))) return fail(stage, "missing key area key", BAD);
     for (int i = 0; i < 0x10; i++) if (hdr[0x230 + i]) return fail(stage, "has rights id", BAD);
 
     // find the RomFS section
@@ -77,7 +79,7 @@ Result romfs_open(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, cons
     if (rd64(fs + 0x148 + 8)) return fail(stage, "sparse section", BAD);        // sparse table size
 
     Aes128Context ecb;
-    aes128ContextCreate(&ecb, k->key_area_key_system[gen], false);
+    aes128ContextCreate(&ecb, k->key_area_key[kidx][gen], false);
     aes128DecryptBlock(&ecb, r->key, hdr + 0x300 + 2 * 0x10);              // key area entry 2: CTR key
     for (int i = 0; i < 8; i++) r->ctr_hi[i] = fs[0x140 + 7 - i];
     r->base = (u64)rd32(hdr + 0x240 + sec * 0x10) * 0x200 + rd64(fs + 0x90);  // IVFC level 6

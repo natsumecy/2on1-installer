@@ -12,6 +12,7 @@ typedef struct {
     u64 dir_meta, file_meta, data;   // RomFS table offsets, relative to base
     u8 *dirs, *files;      // the two metadata tables
     u64 dirs_size, files_size;
+    u8 key_index, key_gen; // from the header, for the report
 } Romfs;
 
 // Opens section 0's RomFS. On failure *stage names the step that failed.

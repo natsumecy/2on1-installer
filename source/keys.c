@@ -37,8 +37,15 @@ bool keys_from_file(Keys *k, const char *path) {
         unsigned gen;
         if (!strcmp(name, "header_key")) {
             k->have_header = parse_hex(val, k->header_key, 0x20);
-        } else if (sscanf(name, "key_area_key_system_%2x", &gen) == 1 && gen < 0x20) {
-            if (parse_hex(val, k->key_area_key_system[gen], 0x10)) k->have_kak |= 1u << gen;
+        } else {
+            static const char *const KINDS[3] = {"application", "ocean", "system"};
+            for (int i = 0; i < 3; i++) {
+                char fmt[48];
+                snprintf(fmt, sizeof fmt, "key_area_key_%s_%%2x", KINDS[i]);
+                if (sscanf(name, fmt, &gen) == 1 && gen < 0x20 &&
+                    parse_hex(val, k->key_area_key[i][gen], 0x10))
+                    k->have_kak[i] |= 1u << gen;
+            }
         }
     }
     fclose(f);
