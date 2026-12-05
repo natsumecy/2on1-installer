@@ -25,3 +25,7 @@ $(OUT)/host_install: host_install.c ../source/core/*.c ../source/core/*.h
 $(OUT)/host_ui: host_ui.c ../source/ui.c ../source/ui.h ../source/screens.c ../source/screens.h
 	@mkdir -p $(OUT)
 	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_ui.c ../source/ui.c ../source/screens.c -lz -lm
+
+$(OUT)/host_sound: host_sound.c ../source/core/sound.c ../source/core/sound.h
+	@mkdir -p $(OUT)
+	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_sound.c ../source/core/sound.c

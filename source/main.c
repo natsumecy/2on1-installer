@@ -12,6 +12,7 @@
 #include "ui.h"
 #include "ui_nx.h"
 #include "screens.h"
+#include "audio.h"
 #include "core/install.h"
 
 #define DATA_MIN 0x0100000000000800ULL
@@ -143,6 +144,27 @@ static bool prepare(char *err, size_t n) {
     return true;
 }
 
+// HOME's sounds: 2on1's archive when it is installed (what HOME plays), else the system's own.
+static void load_sounds(void) {
+    uint8_t *d = NULL; size_t n = 0;
+    FILE *f = fopen("sdmc:/atmosphere/contents/0100000000001000/romfs/sound/qlaunch.bfsar", "rb");
+    if (f) {
+        fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET);
+        d = malloc(n);
+        if (!d || fread(d, 1, n, f) != n) { free(d); d = NULL; }
+        fclose(f);
+    }
+    if (!d) {
+        PackTarget t = {0};
+        t.tid = 0x0100000000001000ULL;
+        snprintf(t.path, sizeof t.path, "0100000000001000/romfs/sound/qlaunch.bfsar");
+        const char *why;
+        if (!read_stock(NULL, &t, &d, &n, &why)) return;
+    }
+    audio_init(d, n);
+    free(d);
+}
+
 // What A (or a tap) does on the current screen.
 static bool activate(void) {                     // false = leave the app
     char d[40];
@@ -214,7 +236,7 @@ int main(int argc, char *argv[]) {
     g_v.message = g_message;
     char err[256];
     if (!prepare(err, sizeof err)) { show(S_ERROR, "%s", err); g_v.fatal = true; }
-    else g_v.screen = S_MAIN;
+    else { g_v.screen = S_MAIN; load_sounds(); audio_play(SND_STARTUP); }
     bool touching = false;
     int tx = 0, ty = 0;
     while (appletMainLoop()) {
@@ -237,25 +259,37 @@ int main(int argc, char *argv[]) {
         bool list = g_v.screen == S_MAIN || g_v.screen == S_BACKUPS;
         int *sel = g_v.screen == S_MAIN ? &g_v.sel : &g_v.backup_sel;
         int n = g_v.screen == S_MAIN ? MAIN_COUNT : g_v.nbackups;
-        if (list && (k & (HidNpadButton_AnyDown))) { if (*sel + 1 < n) (*sel)++; }
-        if (list && (k & (HidNpadButton_AnyUp))) { if (*sel > 0) (*sel)--; }
-        if (!list && (k & HidNpadButton_AnyLeft)) g_v.dsel = 0;
-        if (!list && (k & HidNpadButton_AnyRight)) g_v.dsel = 1;
+        bool dialog = g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE;
+        if (list && (k & HidNpadButton_AnyDown)) { if (*sel + 1 < n) { (*sel)++; audio_play(SND_NAVI); } else audio_play(SND_LIMIT); }
+        if (list && (k & HidNpadButton_AnyUp)) { if (*sel > 0) { (*sel)--; audio_play(SND_NAVI); } else audio_play(SND_LIMIT); }
+        if (dialog && (k & HidNpadButton_AnyLeft)) { if (g_v.dsel != 0) audio_play(SND_FOCUS); else audio_play(SND_LIMIT); g_v.dsel = 0; }
+        if (dialog && (k & HidNpadButton_AnyRight)) { if (g_v.dsel != 1) audio_play(SND_FOCUS); else audio_play(SND_LIMIT); g_v.dsel = 1; }
         if ((k & HidNpadButton_Plus) && g_v.screen != S_RESTART) break;
         if ((k & HidNpadButton_X) && g_v.screen == S_BACKUPS && g_v.nbackups) {
             char d[40];
             pretty(g_backups[g_v.backup_sel], d, sizeof d);
             show(S_CONFIRM_DELETE, "The backup from %s\nis deleted from the SD card.\nThe files installed now are not changed.", d);
+            audio_play(SND_DIALOG);
             k &= ~(u64)HidNpadButton_A;
         }
         if (k & HidNpadButton_B) {
             if (g_v.screen == S_MAIN || (g_v.screen == S_ERROR && g_v.fatal)) break;
+            if (g_v.screen != S_RESTART) audio_play(SND_BACK);
             back();
         }
-        if ((k & HidNpadButton_A) && !activate()) break;
+        if (k & HidNpadButton_A) {
+            Screen before = g_v.screen;
+            bool about = before == S_MAIN && g_v.sel == MAIN_ABOUT;
+            if (!about) audio_play(SND_DECIDE);
+            if (!activate()) break;
+            bool opened = g_v.screen != before && ((g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE) ||
+                                                   g_v.screen == S_RESTART || g_v.screen == S_ERROR);
+            if (opened) audio_play(SND_DIALOG);
+        }
         g_v.frame++;
         draw();                                      // every frame: the cursor turns
     }
+    audio_exit();
     if (g_rom_tid) romfs_close(&g_rom);
     if (g_keys.spl) splCryptoExit();
     ncmContentStorageClose(&g_cs);
