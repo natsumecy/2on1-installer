@@ -71,6 +71,8 @@ this software are copyright © 2026 The FreeType Project (www.freetype.org), all
 FreeType 2.14.3 under the FreeType License (`source/third_party/freetype/FTL.TXT`), the same
 version Pillow uses, so the output matches a PC build.
 
+Thanks to 761699368 (moderator, tekqart forum) and haydn213 for their help with testing.
+
 This repository contains no Nintendo content: code, file paths and SHA-1 hashes only. Text is drawn
 with [stb_truetype](https://github.com/nothings/stb) (public domain) from the console's own font.
 MIT licence. Author: natsumecy. Cover: `tools/make_cover.py` (Archivo, SIL OFL); icon: `tools/icon.py`.
