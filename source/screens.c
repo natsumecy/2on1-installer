@@ -1,0 +1,246 @@
+// Screens in the successor's System Settings style (dark theme): header with a rule, a left list
+// whose selected row is lighter and carries the turning rainbow cursor, a vertical rule, details
+// on the right, a footer rule fading at both ends with the button guide on the right. Dialogs dim
+// the screen behind them. Everything is drawn in code: no Nintendo artwork.
+#include <stdio.h>
+#include <string.h>
+#include "screens.h"
+#include "ui.h"
+
+// successor palette (dark), NS1 pixels = successor pixels / 1.5
+#define BG        RGB(28, 28, 28)        // Bg
+#define PLATE     RGB(46, 46, 46)        // BgPlate: the selected row, cards
+#define DIALOG    RGB(52, 52, 54)
+#define LINE      RGB(78, 78, 82)
+#define FG        RGB(242, 242, 242)     // FgMain
+#define SUB       RGB(164, 164, 170)     // FgSub
+#define ACCENT    RGB(32, 204, 255)      // FgAccent
+#define BG_ACCENT RGB(47, 177, 228)      // BgAccent
+#define WARN      RGB(255, 170, 40)
+#define BAD       RGB(255, 96, 82)
+
+#define RING_T 4                         // cursor ring: 6 successor px
+#define LOOP 400                         // frames per turn (the successor's ActiveLoop)
+
+// layout
+#define HEAD_Y 88
+#define FOOT_Y 646
+#define LIST_X 44
+#define LIST_W 352
+#define LIST_Y 118
+#define ROW_H 64
+#define ROW_GAP 8
+#define RULE_X 428
+#define PANE_X 474
+#define PANE_R 1236
+#define DLG_W 720
+#define DLG_BTN_H 78
+
+static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install basic version", "Restore a backup", "Remove 2on1", "Exit"};
+static const char *MAIN_HELP[MAIN_COUNT] = {
+    "Builds 2on1 UI (basic version) from this\nconsole's own system files and installs it.\n\nThe files installed now are backed up first,\nso you can always go back.",
+    "Puts back the files saved before an install\nor a removal.\n\nBackups live in sdmc:/2on1/backups.\nYou can delete old ones there with \xee\x83\xa2.",
+    "Removes every 2on1 file so HOME looks\nstock again.\n\nThe files are backed up first.",
+    "Back to the homebrew menu."};
+
+static float phase(const View *v) { return (v->frame % LOOP) * 360.0f / LOOP; }
+
+static void paragraph(int x, int y, int size, int lead, Color c, const char *s, bool center) {
+    char line[200];
+    while (*s) {
+        const char *e = strchr(s, '\n');
+        size_t n = e ? (size_t)(e - s) : strlen(s);
+        snprintf(line, sizeof line, "%.*s", (int)n, s);
+        if (center) ui_text_center(x, y, size, c, line); else ui_text(x, y, size, c, line);
+        y += lead;
+        s += n + (e != NULL);
+    }
+}
+
+static int lines(const char *s) { int n = 1; for (; *s; s++) n += *s == '\n'; return n; }
+
+// The selected thing: lighter plate plus the rainbow ring just outside it.
+static void cursor(const View *v, int x, int y, int w, int h, int r) {
+    int o = RING_T + 2;
+    ui_rainbow(x - o, y - o, w + 2 * o, h + 2 * o, r + o, RING_T, phase(v));
+}
+
+// ---- frame: header, footer, guide ----
+static void logo(int x, int y) {          // a small ring-and-dot mark, drawn in code
+    ui_rainbow(x, y, 34, 34, 17, 4, 0);
+    ui_circle(x + 17, y + 17, 6.5f, FG);
+}
+
+static void header(const char *title) {
+    logo(60, 32);
+    ui_text(110, 61, 30, FG, title);
+    ui_hline(30, HEAD_Y, UI_W - 60, 1, LINE, 0);
+}
+
+typedef struct { char b; const char *label; } Hint;
+
+static void footer(const Hint *h, int n, const char *left) {
+    ui_hline(30, FOOT_Y, UI_W - 60, 1, LINE, 160);
+    if (left) ui_text(60, 690, 20, SUB, left);
+    int x = UI_W - 60;
+    for (int i = n - 1; i >= 0; i--) {
+        x -= ui_text_width(22, h[i].label);
+        ui_text(x, 690, 22, FG, h[i].label);
+        x -= 8 + 26;
+        ui_button_glyph(x, 690, 26, h[i].b, FG, BG);
+        x -= 34;
+    }
+}
+
+// ---- list screens ----
+static int row_y(int i) { return LIST_Y + i * (ROW_H + ROW_GAP); }
+
+static void row(const View *v, int i, bool sel, bool focus, const char *label, Color c) {
+    int y = row_y(i);
+    if (sel) {
+        ui_rect(LIST_X, y, LIST_W, ROW_H, 10, PLATE);
+        if (focus) cursor(v, LIST_X, y, LIST_W, ROW_H, 10);
+    }
+    ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : c, label);
+}
+
+static void status_rows(const View *v, int y) {
+    static const char *STATE[] = {"Not installed", "Basic version", "Another version"};
+    const char *labels[3] = {"System version", "2on1 UI", "Backups"};
+    char fw[48], nb[16];
+    snprintf(fw, sizeof fw, "%s%s", v->fw ? v->fw : "?", v->fw_ok ? "" : "  (untested)");
+    snprintf(nb, sizeof nb, "%d", v->nbackups);
+    const char *vals[3] = {fw, STATE[v->state], nb};
+    Color cols[3] = {v->fw_ok ? SUB : WARN, v->state ? ACCENT : SUB, SUB};
+    ui_rect(PANE_X, y, PANE_R - PANE_X, 3 * 58, 14, PLATE);
+    for (int i = 0; i < 3; i++) {
+        int ry = y + i * 58;
+        if (i) ui_hline(PANE_X + 24, ry, PANE_R - PANE_X - 48, 1, LINE, 0);
+        ui_text(PANE_X + 24, ry + 37, 22, FG, labels[i]);
+        ui_text_right(PANE_R - 24, ry + 37, 22, cols[i], vals[i]);
+    }
+}
+
+static void pretty_stamp(const char *s, char *out, size_t n) {   // 20261205-020207 -> 2026-12-05  02:02:07
+    if (strlen(s) == 15) snprintf(out, n, "%.4s-%.2s-%.2s  %.2s:%.2s:%.2s", s, s + 4, s + 6, s + 9, s + 11, s + 13);
+    else snprintf(out, n, "%s", s);
+}
+
+static void main_screen(const View *v, bool focus) {
+    header("2on1 UI Installer");
+    for (int i = 0; i < MAIN_COUNT; i++) row(v, i, v->sel == i, focus, MAIN_ITEMS[i], FG);
+    ui_vline(RULE_X, HEAD_Y + 18, FOOT_Y - HEAD_Y - 36, 1, LINE);
+    ui_text(PANE_X, 152, 30, FG, MAIN_ITEMS[v->sel]);
+    paragraph(PANE_X, 200, 22, 34, SUB, MAIN_HELP[v->sel], false);
+    status_rows(v, FOOT_Y - 24 - 3 * 58);
+    Hint h[] = {{'A', "OK"}, {'+', "Exit"}};
+    footer(h, 2, "2on1 UI \xc2\xb7 basic version");
+}
+
+static void backups_screen(const View *v, bool focus) {
+    header("Restore a Backup");
+    int first = v->backup_sel > 6 ? v->backup_sel - 6 : 0;
+    char s[40];
+    for (int i = first; i < v->nbackups && i < first + 7; i++) {
+        pretty_stamp(v->backups[i], s, sizeof s);
+        row(v, i - first, v->backup_sel == i, focus, s, FG);
+    }
+    ui_vline(RULE_X, HEAD_Y + 18, FOOT_Y - HEAD_Y - 36, 1, LINE);
+    if (!v->nbackups) {
+        ui_text(PANE_X, 152, 30, FG, "No backups");
+        paragraph(PANE_X, 200, 22, 34, SUB, "An install or a removal makes one.", false);
+        Hint h[] = {{'B', "Back"}};
+        footer(h, 1, NULL);
+        return;
+    }
+    pretty_stamp(v->backups[v->backup_sel], s, sizeof s);
+    ui_text(PANE_X, 152, 30, FG, s);
+    paragraph(PANE_X, 200, 22, 34, SUB,
+              "The 2on1 files that were on the SD card just\nbefore this time.\n\n\xee\x83\xa0  Restore: put them back (the console restarts).\n\xee\x83\xa2  Delete: remove this backup from the SD card.", false);
+    Hint h[] = {{'X', "Delete"}, {'A', "Restore"}, {'B', "Back"}};
+    footer(h, 3, NULL);
+}
+
+// ---- dialogs ----
+static int dlg_h(const View *v) { return 64 + lines(v->message) * 36 + 40 + DLG_BTN_H; }
+static int dlg_y(const View *v) { return (UI_H - dlg_h(v)) / 2; }
+static bool two_buttons(Screen s) { return s >= S_CONFIRM_INSTALL && s <= S_CONFIRM_DELETE; }
+
+static void dialog(const View *v) {
+    int x = (UI_W - DLG_W) / 2, y = dlg_y(v), h = dlg_h(v);
+    ui_rect(x, y, DLG_W, h, 21, DIALOG);
+    paragraph(UI_W / 2, y + 64 + 10, 24, 36, v->screen == S_ERROR ? BAD : FG, v->message, true);
+    int by = y + h - DLG_BTN_H;
+    ui_hline(x, by, DLG_W, 1, LINE, 0);
+    if (two_buttons(v->screen)) {
+        static const char *ok[] = {"Install", "Remove", "Restore", "Delete"};
+        ui_vline(UI_W / 2, by, DLG_BTN_H, 1, LINE);
+        const char *labels[2] = {"Cancel", ok[v->screen - S_CONFIRM_INSTALL]};
+        for (int i = 0; i < 2; i++) {
+            int bx = x + i * DLG_W / 2;
+            if (v->dsel == i) {
+                ui_rect(bx + 16, by + 14, DLG_W / 2 - 32, DLG_BTN_H - 28, 10, PLATE);
+                cursor(v, bx + 16, by + 14, DLG_W / 2 - 32, DLG_BTN_H - 28, 10);
+            }
+            ui_text_center(bx + DLG_W / 4, by + 48, 26, i ? ACCENT : FG, labels[i]);
+        }
+    } else {
+        ui_rect(x + 16, by + 14, DLG_W - 32, DLG_BTN_H - 28, 10, PLATE);
+        cursor(v, x + 16, by + 14, DLG_W - 32, DLG_BTN_H - 28, 10);
+        ui_text_center(UI_W / 2, by + 48, 26, ACCENT, v->screen == S_RESTART ? "Restart" : v->fatal ? "Close" : "OK");
+    }
+}
+
+// ---- progress ----
+static void progress_screen(const View *v) {
+    header("2on1 UI Installer");
+    int w = 640, x = (UI_W - w) / 2, y = 344;
+    ui_text_center(UI_W / 2, 300, 28, FG, v->ptitle ? v->ptitle : "");
+    // successor meter: rounded frame (border 3 successor px), accent track inside
+    ui_frame(x, y, w, 20, 10, 2, FG);
+    if (v->ptotal > 0 && v->pdone > 0) {
+        int fw = (w - 8) * v->pdone / v->ptotal;
+        if (fw < 12) fw = 12;
+        ui_rect(x + 4, y + 4, fw, 12, 6, BG_ACCENT);
+    }
+    char pct[16] = "";
+    if (v->ptotal > 0) snprintf(pct, sizeof pct, "%d%%", 100 * v->pdone / v->ptotal);
+    ui_text_right(x + w, 396, 22, SUB, pct);
+    ui_text(x, 396, 22, SUB, v->pwhat ? v->pwhat : "");
+    footer(NULL, 0, "Please wait. Do not turn the console off.");
+}
+
+Screen screens_under(Screen s) {
+    return s == S_CONFIRM_RESTORE || s == S_CONFIRM_DELETE ? S_BACKUPS : s == S_RESTART || s == S_ERROR ? S_PROGRESS : S_MAIN;
+}
+
+void screens_draw(const View *v) {
+    ui_clear(BG);
+    switch (v->screen) {
+    case S_MAIN: main_screen(v, true); break;
+    case S_BACKUPS: backups_screen(v, true); break;
+    case S_PROGRESS: progress_screen(v); break;
+    default: {                                                // dialogs
+        Screen u = screens_under(v->screen);
+        if (u == S_MAIN) main_screen(v, false);
+        else if (u == S_BACKUPS) backups_screen(v, false);
+        else header("2on1 UI Installer");
+        ui_dim(0.6f);
+        dialog(v);
+    }
+    }
+}
+
+int screens_hit(const View *v, int x, int y) {
+    if (v->screen == S_MAIN || v->screen == S_BACKUPS) {
+        int n = v->screen == S_MAIN ? MAIN_COUNT : (v->nbackups < 7 ? v->nbackups : 7);
+        int first = v->screen == S_BACKUPS && v->backup_sel > 6 ? v->backup_sel - 6 : 0;
+        for (int i = 0; i < n; i++)
+            if (x >= LIST_X && x < LIST_X + LIST_W && y >= row_y(i) && y < row_y(i) + ROW_H) return first + i;
+        return -1;
+    }
+    if (v->screen == S_PROGRESS) return -1;
+    int dx = (UI_W - DLG_W) / 2, by = dlg_y(v) + dlg_h(v) - DLG_BTN_H;
+    if (x < dx || x >= dx + DLG_W || y < by || y >= by + DLG_BTN_H) return -1;
+    return two_buttons(v->screen) ? (x >= UI_W / 2) : 0;
+}

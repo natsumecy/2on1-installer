@@ -1,5 +1,5 @@
 // 2on1 UI installer: builds the basic version of 2on1 UI from this console's own system files
-// and installs it (with a backup), restores a backup, or removes 2on1.
+// and installs it (with a backup), restores or deletes a backup, or removes 2on1.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,19 +10,12 @@
 #include "nca.h"
 #include "derive.h"
 #include "ui.h"
+#include "ui_nx.h"
+#include "screens.h"
 #include "core/install.h"
 
-#define ACCENT RGB(0x33, 0xc7, 0xff)
-#define CARD RGB(0x2c, 0x2c, 0x2e)
-#define CARD_HI RGB(0x3a, 0x3a, 0x3c)
-#define TEXT RGB(0xf2, 0xf2, 0xf7)
-#define DIM RGB(0x98, 0x98, 0x9f)
-#define WARN RGB(0xff, 0x9f, 0x0a)
-#define BAD RGB(0xff, 0x45, 0x3a)
 #define DATA_MIN 0x0100000000000800ULL
 #define DATA_MAX 0x0100000000000FFFULL
-
-typedef enum { S_MAIN, S_CONFIRM_INSTALL, S_CONFIRM_REMOVE, S_BACKUPS, S_CONFIRM_RESTORE, S_CONFIRM_DELETE, S_RESTART, S_ERROR } Screen;
 
 static Keys g_keys;
 static Pack g_pack;
@@ -31,10 +24,8 @@ static NcmContentMetaDatabase g_db;
 static NcmContentStorage g_cs;
 static Romfs g_rom;
 static u64 g_rom_tid;
-static char g_fw[32], g_status[128], g_message[256], g_backups[16][32];
-static int g_nbackups, g_state, g_sel, g_backup_sel;
-static Screen g_screen;
-static bool g_fw_ok;
+static char g_fw[32], g_message[320], g_backups[16][32];
+static View g_v;
 
 static void sha1_fn(void *d, const void *s, size_t n) { sha1CalculateHash(d, s, n); }
 
@@ -60,105 +51,24 @@ static bool read_stock(void *ctx, const PackTarget *t, uint8_t **data, size_t *n
     return true;
 }
 
-// ---- drawing ----
-static void header(const char *title, const char *sub) {
-    ui_text(80, 118, 52, TEXT, title);
-    if (sub) ui_text(82, 160, 24, DIM, sub);
-}
-
-static void hints(const char *s) { ui_text(80, 682, 22, DIM, s); }
-
-static void button(int i, int sel, int y, const char *label) {
-    int x = 80, w = 540, h = 74;
-    ui_rect(x, y, w, h, 16, i == sel ? CARD_HI : CARD);
-    if (i == sel) ui_frame(x - 4, y - 4, w + 8, h + 8, 20, 4, ACCENT);
-    ui_text(x + 30, y + 48, 28, TEXT, label);
-}
-
-static void paragraph(int x, int y, int size, Color c, const char *s) {   // '\n' separated lines
-    char line[200];
-    while (*s) {
-        const char *e = strchr(s, '\n');
-        size_t n = e ? (size_t)(e - s) : strlen(s);
-        snprintf(line, sizeof line, "%.*s", (int)n, s);
-        ui_text(x, y, size, c, line);
-        y += size * 3 / 2;
-        s += n + (e != NULL);
-    }
-}
-
-static const char *MAIN_ITEMS[] = {"Install basic version", "Restore a backup", "Remove 2on1", "Exit"};
-static const char *MAIN_HELP[] = {
-    "Builds 2on1 UI (basic version) from\nthis console's own system files and\ninstalls it. Your current theme files\nare backed up first.",
-    "Puts back the files saved before an\ninstall or removal.",
-    "Removes every 2on1 file so HOME looks\nstock again. The files are backed up\nfirst.",
-    "Back to the homebrew menu."};
-
 static void draw(void) {
-    ui_begin();
-    switch (g_screen) {
-    case S_MAIN:
-        header("2on1 UI", "Installer \xc2\xb7 basic version");
-        ui_rect(80, 196, 1120, 84, 16, CARD);
-        ui_text(110, 247, 24, g_fw_ok ? TEXT : WARN, g_fw);
-        ui_text(470, 247, 24, TEXT, g_status);
-        for (int i = 0; i < 4; i++) button(i, g_sel, 316 + i * 90, MAIN_ITEMS[i]);
-        paragraph(680, 360, 24, DIM, MAIN_HELP[g_sel]);
-        hints("\xee\x83\xa0 Select      \xee\x83\xa1 Back      \xee\x83\xaf Exit");
-        break;
-    case S_CONFIRM_INSTALL:
-    case S_CONFIRM_REMOVE:
-    case S_CONFIRM_RESTORE:
-    case S_CONFIRM_DELETE:
-        header(g_screen == S_CONFIRM_INSTALL ? "Install basic version" : g_screen == S_CONFIRM_REMOVE ? "Remove 2on1" :
-               g_screen == S_CONFIRM_DELETE ? "Delete a backup" : "Restore a backup", NULL);
-        paragraph(80, 230, 28, TEXT, g_message);
-        button(0, g_sel, 470, "Continue");
-        button(1, g_sel, 560, "Back");
-        hints("\xee\x83\xa0 Select      \xee\x83\xa1 Back");
-        break;
-    case S_BACKUPS:
-        header("Restore a backup", g_nbackups ? "Newest first" : NULL);
-        if (!g_nbackups) paragraph(80, 260, 28, DIM, "No backups yet.\nAn install or removal makes one.");
-        for (int i = 0; i < g_nbackups && i < 5; i++) {
-            int k = g_backup_sel < 5 ? i : g_backup_sel - 4 + i;
-            button(k, g_backup_sel, 200 + i * 90, g_backups[k]);
-        }
-        hints(g_nbackups ? "\xee\x83\xa0 Restore      \xee\x83\xa2 Delete      \xee\x83\xa1 Back" : "\xee\x83\xa1 Back");
-        break;
-    case S_RESTART:
-        header("Done", NULL);
-        paragraph(80, 230, 28, TEXT, g_message);
-        button(0, 0, 470, "Restart now");
-        hints("\xee\x83\xa0 Restart");
-        break;
-    case S_ERROR:
-        header("Something went wrong", NULL);
-        paragraph(80, 230, 28, BAD, g_message);
-        button(0, 0, 470, "Back");
-        hints("\xee\x83\xa0 Back");
-        break;
-    }
-    ui_end();
+    ui_nx_begin();
+    screens_draw(&g_v);
+    ui_nx_end();
 }
 
 static void progress(void *ctx, int done, int total, const char *what) {
-    const char *title = ctx;
-    ui_begin();
-    header(title, NULL);
-    ui_rect(80, 330, 1120, 18, 9, CARD);
-    if (total > 0 && done > 0) ui_rect(80, 330, 1120 * done / total, 18, 9, ACCENT);
-    ui_text(80, 400, 24, DIM, what);
-    ui_text(80, 682, 22, DIM, "Please wait. Do not turn the console off.");
-    ui_end();
+    g_v.screen = S_PROGRESS;
+    g_v.ptitle = ctx; g_v.pwhat = what; g_v.pdone = done; g_v.ptotal = total;
+    g_v.frame++;
+    draw();
 }
 
 static void refresh_state(void) {
     Env e = {"sdmc:"};
-    g_state = install_state(&e, &g_pack);
-    snprintf(g_status, sizeof g_status, "%s", g_state == STATE_BASIC ? "Installed: 2on1 basic version" :
-             g_state == STATE_OTHER ? "Installed: another 2on1 version" : "Installed: nothing (stock)");
-    g_nbackups = list_backups(&e, g_backups, 16);
+    g_v.state = install_state(&e, &g_pack);
+    g_v.nbackups = list_backups(&e, g_backups, 16);
+    if (g_v.backup_sel >= g_v.nbackups) g_v.backup_sel = g_v.nbackups ? g_v.nbackups - 1 : 0;
 }
 
 static void stamp(char *out) {
@@ -167,30 +77,50 @@ static void stamp(char *out) {
     strftime(out, 32, "%Y%m%d-%H%M%S", tm);
 }
 
-static void run(int what) {                     // 0 install, 1 remove, 2 restore
+static void show(Screen s, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static void show(Screen s, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(g_message, sizeof g_message, fmt, ap);
+    va_end(ap);
+    g_v.screen = s;
+    g_v.dsel = 0;                                // dialogs open on Cancel
+}
+
+static void run(Screen what) {
     static const char *titles[] = {"Installing", "Removing 2on1", "Restoring"};
+    int k = what == S_CONFIRM_INSTALL ? 0 : what == S_CONFIRM_REMOVE ? 1 : 2;
     char st[32];
     stamp(st);
-    Env e = {"sdmc:", sha1_fn, read_stock, NULL, progress, (void *)titles[what], st};
+    Env e = {"sdmc:", sha1_fn, read_stock, NULL, progress, (void *)titles[k], st};
     const char *why = "";
-    bool ok = what == 0 ? install_basic(&e, &g_pack, &why) : what == 1 ? uninstall_all(&e, &g_pack, &why)
-                        : restore_backup(&e, &g_pack, g_backups[g_backup_sel], &why);
-    if (ok) {
-        snprintf(g_message, sizeof g_message, "%s\n\nThe console must restart so HOME loads the new files.\nBackup of the previous files: sdmc:/2on1/backups/%s",
-                 what == 0 ? "2on1 UI (basic version) is installed." : what == 1 ? "2on1 has been removed." : "The backup has been restored.",
-                 what == 2 ? g_backups[g_backup_sel] : st);
-        g_screen = S_RESTART;
-    } else {
-        snprintf(g_message, sizeof g_message, "%s", why);
-        g_screen = S_ERROR;
-    }
+    char name[32];
+    snprintf(name, sizeof name, "%s", g_backups[g_v.backup_sel]);
+    bool ok = k == 0 ? install_basic(&e, &g_pack, &why) : k == 1 ? uninstall_all(&e, &g_pack, &why)
+                     : restore_backup(&e, &g_pack, name, &why);
+    if (ok) show(S_RESTART, "%s\n\nThe console must restart so HOME loads the new files.%s%s",
+                 k == 0 ? "2on1 UI (basic version) is installed." : k == 1 ? "2on1 has been removed." : "The backup has been restored.",
+                 k == 2 ? "" : "\nBackup of the previous files: sdmc:/2on1/backups/", k == 2 ? "" : st);
+    else show(S_ERROR, "%s", why);
+}
+
+static void delete_selected(void) {
+    Env e = {"sdmc:"};
+    const char *why = NULL;
+    if (!delete_backup(&e, g_backups[g_v.backup_sel], &why)) { show(S_ERROR, "Could not delete the backup:\n%s", why); return; }
+    refresh_state();
+    g_v.screen = S_BACKUPS;
+}
+
+static void pretty(const char *s, char *out, size_t n) {
+    snprintf(out, n, "%.4s-%.2s-%.2s  %.2s:%.2s:%.2s", s, s + 4, s + 6, s + 9, s + 11, s + 13);
 }
 
 static bool prepare(char *err, size_t n) {
     u32 v = hosversionGet();
-    snprintf(g_fw, sizeof g_fw, "Firmware %u.%u.%u", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v));
-    g_fw_ok = HOSVER_MAJOR(v) == 23 && HOSVER_MINOR(v) == 5;
-    if (!g_fw_ok) strncat(g_fw, " (untested)", sizeof g_fw - strlen(g_fw) - 1);
+    snprintf(g_fw, sizeof g_fw, "%u.%u.%u", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v));
+    g_v.fw = g_fw;
+    g_v.fw_ok = HOSVER_MAJOR(v) == 23 && HOSVER_MINOR(v) == 5;
     FILE *f = fopen("romfs:/basic.pack", "rb");
     if (!f) { snprintf(err, n, "The data pack is missing from this app."); return false; }
     fseek(f, 0, SEEK_END); size_t pn = ftell(f); fseek(f, 0, SEEK_SET);
@@ -213,8 +143,59 @@ static bool prepare(char *err, size_t n) {
     return true;
 }
 
-typedef struct { int x, y, w, h; } Rect;
-static bool hit(const Rect *r, int x, int y) { return x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h; }
+// What A (or a tap) does on the current screen.
+static bool activate(void) {                     // false = leave the app
+    char d[40];
+    switch (g_v.screen) {
+    case S_MAIN:
+        switch (g_v.sel) {
+        case MAIN_INSTALL:
+            show(S_CONFIRM_INSTALL, "2on1 UI (basic version) will be built from this\nconsole's system files and installed.\n\n%s\nThe console restarts afterwards.",
+                 g_v.state == STATE_NONE ? "No theme files are installed now." : "The 2on1 files installed now are backed up first.");
+            break;
+        case MAIN_RESTORE: refresh_state(); g_v.backup_sel = 0; g_v.screen = S_BACKUPS; break;
+        case MAIN_REMOVE:
+            show(S_CONFIRM_REMOVE, "Every 2on1 file in atmosphere/contents is removed,\nso HOME looks stock again.\n\nThey are backed up first. The console restarts afterwards.");
+            break;
+        default: return false;
+        }
+        break;
+    case S_BACKUPS:
+        if (g_v.nbackups) {
+            pretty(g_backups[g_v.backup_sel], d, sizeof d);
+            show(S_CONFIRM_RESTORE, "The 2on1 files installed now are replaced\nby the files of the backup from\n%s.\n\nThe console restarts afterwards.", d);
+        }
+        break;
+    case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE:
+        if (g_v.dsel == 1) run(g_v.screen);
+        else g_v.screen = screens_under(g_v.screen);
+        break;
+    case S_CONFIRM_DELETE:
+        if (g_v.dsel == 1) delete_selected();
+        else g_v.screen = S_BACKUPS;
+        break;
+    case S_RESTART:
+        if (R_SUCCEEDED(spsmInitialize())) spsmShutdown(true);
+        break;
+    case S_ERROR:
+        if (g_v.fatal) return false;
+        refresh_state();
+        g_v.screen = S_MAIN;
+        break;
+    default: break;
+    }
+    return true;
+}
+
+static void back(void) {
+    switch (g_v.screen) {
+    case S_BACKUPS: g_v.screen = S_MAIN; break;
+    case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE: case S_CONFIRM_DELETE:
+        g_v.screen = screens_under(g_v.screen); break;
+    case S_ERROR: if (!g_v.fatal) { refresh_state(); g_v.screen = S_MAIN; } break;
+    default: break;
+    }
+}
 
 int main(int argc, char *argv[]) {
     romfsInit();
@@ -222,92 +203,54 @@ int main(int argc, char *argv[]) {
     PadState pad;
     padInitializeDefault(&pad);
     hidInitializeTouchScreen();
-    if (!ui_init()) { romfsExit(); return 1; }
+    if (!ui_nx_init()) { romfsExit(); return 1; }
+    ui_text_background(RGB(28, 28, 28));
+    g_v.backups = (const char (*)[32])g_backups;
+    g_v.message = g_message;
     char err[256];
-    if (!prepare(err, sizeof err)) { snprintf(g_message, sizeof g_message, "%s", err); g_screen = S_ERROR; }
-    bool fatal = g_screen == S_ERROR, dirty = true, touching = false;
+    if (!prepare(err, sizeof err)) { show(S_ERROR, "%s", err); g_v.fatal = true; }
+    else g_v.screen = S_MAIN;
+    bool touching = false;
     int tx = 0, ty = 0;
     while (appletMainLoop()) {
         padUpdate(&pad);
         u64 k = padGetButtonsDown(&pad);
         HidTouchScreenState ts = {0};
-        bool tap = false;
         if (hidGetTouchScreenStates(&ts, 1)) {
             if (ts.count) { touching = true; tx = ts.touches[0].x; ty = ts.touches[0].y; }
-            else if (touching) { touching = false; tap = true; }
-        }
-        int n = g_screen == S_MAIN ? 4 : g_screen == S_BACKUPS ? g_nbackups : (g_screen == S_RESTART || g_screen == S_ERROR) ? 1 : 2;
-        int *sel = g_screen == S_BACKUPS ? &g_backup_sel : &g_sel;
-        if (tap) {                                          // buttons: x 80..620
-            int base = g_screen == S_MAIN ? 316 : g_screen == S_BACKUPS ? 200 : 470;
-            for (int i = 0; i < n && i < 5; i++) {
-                Rect r = {80, base + i * 90, 540, 74};
-                if (hit(&r, tx, ty)) { *sel = g_screen == S_BACKUPS && g_backup_sel >= 5 ? g_backup_sel - 4 + i : i; k |= HidNpadButton_A; }
+            else if (touching) {                     // tap on release: select, then act
+                touching = false;
+                int i = screens_hit(&g_v, tx, ty);
+                if (i >= 0) {
+                    if (g_v.screen == S_MAIN) g_v.sel = i;
+                    else if (g_v.screen == S_BACKUPS) g_v.backup_sel = i;
+                    else g_v.dsel = i;
+                    k |= HidNpadButton_A;
+                }
             }
         }
-        if (k & (HidNpadButton_Down | HidNpadButton_StickLDown)) { if (*sel + 1 < n) (*sel)++; dirty = true; }
-        if (k & (HidNpadButton_Up | HidNpadButton_StickLUp)) { if (*sel > 0) (*sel)--; dirty = true; }
-        if ((k & HidNpadButton_Plus) && g_screen != S_RESTART) break;
-        if (k & HidNpadButton_B) {
-            if (g_screen == S_MAIN) break;
-            if (g_screen != S_RESTART && !fatal) { g_screen = (g_screen == S_CONFIRM_RESTORE || g_screen == S_CONFIRM_DELETE) ? S_BACKUPS : S_MAIN; g_sel = 0; dirty = true; }
-            else if (fatal) break;
-        }
-        if ((k & HidNpadButton_X) && g_screen == S_BACKUPS && g_nbackups) {
-            snprintf(g_message, sizeof g_message, "Backup %s is deleted from the SD card.\nThe files now installed are not changed.", g_backups[g_backup_sel]);
-            g_screen = S_CONFIRM_DELETE; g_sel = 1; dirty = true;
+        bool list = g_v.screen == S_MAIN || g_v.screen == S_BACKUPS;
+        int *sel = g_v.screen == S_MAIN ? &g_v.sel : &g_v.backup_sel;
+        int n = g_v.screen == S_MAIN ? MAIN_COUNT : g_v.nbackups;
+        if (list && (k & (HidNpadButton_AnyDown))) { if (*sel + 1 < n) (*sel)++; }
+        if (list && (k & (HidNpadButton_AnyUp))) { if (*sel > 0) (*sel)--; }
+        if (!list && (k & HidNpadButton_AnyLeft)) g_v.dsel = 0;
+        if (!list && (k & HidNpadButton_AnyRight)) g_v.dsel = 1;
+        if ((k & HidNpadButton_Plus) && g_v.screen != S_RESTART) break;
+        if ((k & HidNpadButton_X) && g_v.screen == S_BACKUPS && g_v.nbackups) {
+            char d[40];
+            pretty(g_backups[g_v.backup_sel], d, sizeof d);
+            show(S_CONFIRM_DELETE, "The backup from %s\nis deleted from the SD card.\nThe files installed now are not changed.", d);
             k &= ~(u64)HidNpadButton_A;
         }
-        if (k & HidNpadButton_A) {
-            dirty = true;
-            switch (g_screen) {
-            case S_MAIN:
-                if (g_sel == 0) {
-                    snprintf(g_message, sizeof g_message, "2on1 UI (basic version) will be built from this console's\nsystem files and installed into atmosphere/contents.\n\n%s\nThe console restarts afterwards.",
-                             g_state == STATE_NONE ? "No theme files are installed now." : "The current 2on1 files are backed up and replaced.");
-                    g_screen = S_CONFIRM_INSTALL; g_sel = 1;
-                } else if (g_sel == 1) { refresh_state(); g_backup_sel = 0; g_screen = S_BACKUPS; }
-                else if (g_sel == 2) {
-                    snprintf(g_message, sizeof g_message, "Every 2on1 file in atmosphere/contents is removed\n(they are backed up first), so HOME looks stock.\nThe console restarts afterwards.");
-                    g_screen = S_CONFIRM_REMOVE; g_sel = 1;
-                } else goto out;
-                break;
-            case S_CONFIRM_DELETE:
-                if (g_sel == 0) {
-                    Env e = {"sdmc:"};
-                    const char *why = NULL;
-                    if (!delete_backup(&e, g_backups[g_backup_sel], &why)) {
-                        snprintf(g_message, sizeof g_message, "Could not delete the backup:\n%s", why);
-                        g_screen = S_ERROR; break;
-                    }
-                    refresh_state();
-                    if (g_backup_sel >= g_nbackups) g_backup_sel = g_nbackups ? g_nbackups - 1 : 0;
-                }
-                g_screen = S_BACKUPS; g_sel = 0;
-                break;
-            case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE:
-                if (g_sel == 0) run(g_screen == S_CONFIRM_INSTALL ? 0 : g_screen == S_CONFIRM_REMOVE ? 1 : 2);
-                else { g_screen = g_screen == S_CONFIRM_RESTORE ? S_BACKUPS : S_MAIN; g_sel = 0; }
-                break;
-            case S_BACKUPS:
-                if (g_nbackups) {
-                    snprintf(g_message, sizeof g_message, "The 2on1 files now installed are removed and the files\nof backup %s are put back.\nThe console restarts afterwards.", g_backups[g_backup_sel]);
-                    g_screen = S_CONFIRM_RESTORE; g_sel = 1;
-                }
-                break;
-            case S_RESTART:
-                if (R_SUCCEEDED(spsmInitialize())) spsmShutdown(true);
-                break;
-            case S_ERROR:
-                if (fatal) goto out;
-                g_screen = S_MAIN; g_sel = 0; refresh_state();
-                break;
-            }
+        if (k & HidNpadButton_B) {
+            if (g_v.screen == S_MAIN || (g_v.screen == S_ERROR && g_v.fatal)) break;
+            back();
         }
-        if (dirty) { draw(); dirty = false; }
-        else svcSleepThread(16000000);
+        if ((k & HidNpadButton_A) && !activate()) break;
+        g_v.frame++;
+        draw();                                      // every frame: the cursor turns
     }
-out:
     if (g_rom_tid) romfs_close(&g_rom);
     if (g_keys.spl) splCryptoExit();
     ncmContentStorageClose(&g_cs);
@@ -315,7 +258,7 @@ out:
     ncmExit();
     pack_free(&g_pack);
     free(g_pack_data);
-    ui_exit();
+    ui_nx_exit();
     romfsExit();
     return 0;
 }
