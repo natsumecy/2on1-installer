@@ -1,5 +1,7 @@
 # 2on1 Installer
 
+![2on1 UI](docs/cover.png)
+
 Homebrew app (NRO) that builds the basic version of [2on1 UI](https://github.com/natsumecy/2on1-ui)
 on the console, from the console's own system files, and installs it. It can also restore or delete
 backups and remove 2on1 UI. The interface follows the successor's System Settings style and the
@@ -36,4 +38,4 @@ Deleting the last backup after removing 2on1 UI removes that folder too.
 
 This repository contains no Nintendo content: code, file paths and SHA-1 hashes only. Text is drawn
 with [stb_truetype](https://github.com/nothings/stb) (public domain) from the console's own font.
-MIT licence.
+MIT licence. Author: natsumecy. Cover / icon: `tools/make_cover.py` (Archivo, SIL OFL).

@@ -38,9 +38,10 @@ include $(DEVKITPRO)/libnx/switch_rules
 #   NACP building is skipped as well.
 #---------------------------------------------------------------------------------
 TARGET		:=	2on1-installer
-APP_TITLEt:=t2on1 Installer
-APP_AUTHORt:=tnatsumecy
-APP_VERSIONt:=t0.0.1
+ICON		:=	icon.jpg
+APP_TITLE	:=	2on1 UI Installer
+APP_AUTHOR	:=	natsumecy
+APP_VERSION	:=	0.1.0
 BUILD		:=	build
 SOURCES		:=	source source/core
 DATA		:=	data
