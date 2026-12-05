@@ -15,6 +15,7 @@
 #include "audio.h"
 #include "core/install.h"
 #include "core/ns2.h"
+#include "core/ns2art.h"
 
 #define NS2_DIR "sdmc:/2on1/ns2"
 
@@ -31,7 +32,7 @@ static u64 g_rom_tid;
 static char g_fw[32], g_message[320], g_backups[16][32];
 static View g_v;
 static Ns2Report g_ns2;
-static ProSounds g_snd;                          // decompressed when a sound part is installed
+static ProInputs g_snd;                          // made when a Pro part is installed
 
 static void sha1_fn(void *d, const void *s, size_t n) { sha1CalculateHash(d, s, n); }
 
@@ -116,12 +117,38 @@ static bool load_successor_sounds(const char **why) {
     return true;
 }
 
+// The pictures drawn from the successor's icons (once): from the HOME layout archive in sdmc:/2on1/ns2.
+static bool load_successor_icons(const char **why) {
+    static Ns2Art *art;
+    if (art) { g_snd.art = art; return true; }
+    char path[256];
+    snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[NS2_LAYOUT]);
+    FILE *f = fopen(path, "rb");
+    if (!f) { *why = "Cannot read the successor layout file."; return false; }
+    fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
+    uint8_t *raw = malloc(rn ? rn : 1), *lay = NULL;
+    size_t ln = 0, bn = 0;
+    bool ok = raw && fread(raw, 1, rn, f) == rn;
+    fclose(f);
+    ok = ok && ns2_unzstd(raw, rn, &lay, &ln);
+    free(raw);
+    const uint8_t *b = ok ? ns2_member(lay, ln, "__Combined.bntx", &bn) : NULL;
+    Ns2Art *a = b ? malloc(sizeof *a) : NULL;
+    const char *w = "Cannot read the successor layout file.";
+    ok = a && ns2art_make(a, b, bn, &w);
+    free(lay);
+    if (!ok) { free(a); *why = w; return false; }
+    art = a;
+    g_snd.art = art;
+    return true;
+}
+
 // The parts screen opens with the parts installed last (all screens the first time).
 static void open_parts(void) {
     Env e = {"sdmc:"};
     uint32_t last = g_v.state == STATE_BASIC ? installed_parts(&e) : 0;
-    g_v.parts = last ? last : PARTS_LAYOUT | (g_v.pro_ok ? PARTS_SOUND : 0);
-    if (!g_v.pro_ok) g_v.parts &= ~PARTS_SOUND;
+    g_v.parts = last ? last : PARTS_LAYOUT | (g_v.pro_ok ? PARTS_PRO : 0);
+    if (!g_v.pro_ok) g_v.parts &= ~PARTS_PRO;
     g_v.parts &= ~PART_BIT(PART_BASE);           // goes with the screens, not a choice
     g_v.psel = 0;
     g_v.screen = S_PARTS;
@@ -130,14 +157,18 @@ static void open_parts(void) {
 static int count_bits(uint32_t m) { int n = 0; for (; m; m &= m - 1) n++; return n; }
 
 static void confirm_install(void) {
-    if (!(g_v.parts & (PARTS_LAYOUT | PARTS_SOUND))) { show(S_INFO, "Choose at least one screen."); return; }
+    if (!(g_v.parts & (PARTS_LAYOUT | PARTS_SOUND))) {
+        show(S_INFO, g_v.parts & PART_BIT(PART_ICONS) ? "The successor icons go on the screens you choose:\nchoose at least one screen." : "Choose at least one screen.");
+        return;
+    }
     int k = count_bits(g_v.parts & PARTS_LAYOUT);
+    bool ico = k && (g_v.parts & PART_BIT(PART_ICONS)), snd = g_v.parts & PARTS_SOUND;
     char what[96];
     if (k == 12) snprintf(what, sizeof what, "2on1 UI");
     else if (k) snprintf(what, sizeof what, "%d of the 12 screens of 2on1 UI", k);
     else snprintf(what, sizeof what, "The successor sounds");
     show(S_CONFIRM_INSTALL, "%s%s will be built from\nthis console's system files and installed.\n\n%s\nThe console restarts afterwards.",
-         what, k && (g_v.parts & PARTS_SOUND) ? " and the sounds" : "",
+         what, ico && snd && k ? " with the successor icons and sounds" : ico ? " with the successor icons" : k && snd ? " and the sounds" : "",
          g_v.state == STATE_NONE ? "No theme files are in the way." :
          g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
          "The files there now (another 2on1 version, or a theme\nfrom another tool) are backed up first.");
@@ -153,6 +184,10 @@ static void run(Screen what) {
     char name[32];
     snprintf(name, sizeof name, "%s", g_backups[g_v.backup_sel]);
     if (k == 0 && (g_v.parts & PARTS_SOUND) && !load_successor_sounds(&why)) { show(S_ERROR, "%s", why); return; }
+    if (k == 0 && (g_v.parts & PART_BIT(PART_ICONS)) && (g_v.parts & PARTS_LAYOUT)) {
+        progress((void *)titles[0], 0, 1, "drawing the successor icons");
+        if (!load_successor_icons(&why)) { show(S_ERROR, "%s", why); return; }
+    }
     bool ok = k == 0 ? install_parts(&e, &g_pack, g_v.parts, &g_snd, &why) : k == 1 ? uninstall_all(&e, &g_pack, &why)
                      : restore_backup(&e, &g_pack, name, &why);
     if (ok) show(S_RESTART, "%s\n\nThe console must restart so HOME loads the new files.%s%s",

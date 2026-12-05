@@ -10,11 +10,13 @@ enum {
     PART_HOME, PART_LOCK, PART_SETTINGS, PART_USER, PART_QUICK, PART_NOTIFY, PART_POWER,
     PART_CONTROLLER, PART_ALBUM, PART_KEYBOARD, PART_USERSEL, PART_OTHER,
     PART_SND_HOME, PART_SND_USER, PART_SND_OVERLAY,   // Pro
+    PART_ICONS,                                  // Pro: successor icons on the chosen screens
     PART_COUNT
 };
 #define PART_BIT(p) (1u << (p))
 #define PARTS_LAYOUT 0x1ffeu                      // PART_HOME..PART_OTHER
 #define PARTS_SOUND (PART_BIT(PART_SND_HOME) | PART_BIT(PART_SND_USER) | PART_BIT(PART_SND_OVERLAY))
+#define PARTS_PRO (PARTS_SOUND | PART_BIT(PART_ICONS))
 
 // Part of a file '<tid>/romfs/...' in the data pack, or -1 if it is not one 2on1 installs.
 // (Pro sound files: PART_SND_*; myPage.bfsar is PART_USER, PART_SND_USER replaces it.)

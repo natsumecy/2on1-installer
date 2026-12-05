@@ -5,6 +5,7 @@
 #include <string.h>
 #include <CommonCrypto/CommonDigest.h>
 #include "../source/core/install.h"
+#include "../source/core/ns2art.h"
 #include "../source/core/ns2.h"
 
 static void sha1(void *dst, const void *src, size_t n) { CC_SHA1(src, (CC_LONG)n, dst); }
@@ -31,20 +32,29 @@ int main(int argc, char **argv) {
     Pack p;
     if (!slurp(argv[1], &pd, &pn) || !pack_parse(&p, pd, pn)) { puts("bad pack"); return 2; }
     g_stock = argv[2];
-    Env e = {argv[3], sha1, reader, NULL, NULL, NULL, "20261205-000001"};
+    Env e = {argv[3], sha1, reader, NULL, NULL, NULL, "20261205-000001", true};
     const char *why = "";
     const char *step = argv[4];
     printf("state before: %d\n", install_state(&e, &p));
     bool ok = false;
     if (!strcmp(step, "install")) ok = install_basic(&e, &p, &why);
     else if (!strcmp(step, "parts")) {          // parts <hex mask> [folder with the successor .zs files]
-        ProSounds snd = {0};
+        ProInputs snd = {0};
         uint8_t *raw; size_t rn;
         char path[512];
         for (int k = 0; argc > 6 && k < 2; k++) {
             snprintf(path, sizeof path, "%s/%s", argv[6], NS2_FILE_NAMES[k ? NS2_OVL_SND : NS2_SYS_SND]);
             if (!slurp(path, &raw, &rn)) { puts("no successor file"); return 2; }
             if (!ns2_unzstd(raw, rn, k ? (uint8_t **)&snd.ovl : (uint8_t **)&snd.sys, k ? &snd.ovl_n : &snd.sys_n)) return 2;
+            free(raw);
+        }
+        static Ns2Art art;
+        snprintf(path, sizeof path, "%s/%s", argc > 6 ? argv[6] : "", NS2_FILE_NAMES[NS2_LAYOUT]);
+        if (argc > 6 && slurp(path, &raw, &rn)) {
+            uint8_t *lay; size_t ln, bn;
+            const uint8_t *b;
+            if (ns2_unzstd(raw, rn, &lay, &ln) && (b = ns2_member(lay, ln, "__Combined.bntx", &bn)) && ns2art_make(&art, b, bn, &why))
+                snd.art = &art;
             free(raw);
         }
         ok = install_parts(&e, &p, (uint32_t)strtoul(argv[5], NULL, 16), argc > 6 ? &snd : NULL, &why);

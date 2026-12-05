@@ -4,6 +4,10 @@
 #include <string.h>
 #include "tex.h"
 #include "texops.h"
+#include "ns2art.h"
+
+static const Ns2Art *g_art;
+void texops_set_art(const Ns2Art *a) { g_art = a; }
 
 static bool fail(const char **why, const char *w) { *why = w; return false; }
 
@@ -352,6 +356,10 @@ static bool amiibo_logo(const uint8_t *s, size_t sn, const Tex *st, uint8_t *out
 
 bool texop_apply(int op, const char *name, const uint8_t *stock, size_t sn, uint8_t *out, size_t on, const char **why) {
     Tex st, ot;
+    if (op == TEXOP_NS2) {
+        if (!g_art) return fail(why, "successor icons not loaded");
+        return ns2art_texture(g_art, name, out, on, why);
+    }
     if (!tex_find(stock, sn, name, &st)) return fail(why, "texture not in stock");
     if (!tex_find(out, on, name, &ot)) return fail(why, "texture not in template");
     switch (op) {

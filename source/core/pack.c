@@ -7,9 +7,28 @@
 #include "delta.h"
 #include "texops.h"
 
+static bool parse_ops(const uint8_t *d, size_t n, size_t *po, uint32_t nops, PackOp **out) {
+    size_t o = *po;
+    PackOp *ops = calloc(nops ? nops : 1, sizeof(PackOp));
+    if (!ops) return false;
+    for (uint32_t k = 0; k < nops; k++) {
+        PackOp *op = &ops[k];
+        if (o + 3 > n) { free(ops); return false; }
+        op->type = d[o]; uint16_t nl = rd16le(d + o + 1); o += 3;
+        if (o + nl + 4 > n || nl >= sizeof op->name) { free(ops); return false; }
+        memcpy(op->name, d + o, nl); o += nl;
+        op->size = rd32le(d + o); o += 4;
+        if (o + op->size > n) { free(ops); return false; }
+        op->data = d + o; o += op->size;
+    }
+    *out = ops; *po = o;
+    return true;
+}
+
 bool pack_parse(Pack *p, const uint8_t *d, size_t n) {
     memset(p, 0, sizeof *p);
-    if (n < 12 || memcmp(d, "2O1P", 4) || rd32le(d + 4) != 2) return false;
+    uint32_t version = n >= 8 ? rd32le(d + 4) : 0;
+    if (n < 12 || memcmp(d, "2O1P", 4) || (version != 2 && version != 3)) return false;
     size_t o = 12;
 #define NEED(k) do { if (o + (k) > n) { pack_free(p); return false; } } while (0)
     p->nmanaged = rd32le(d + 8);
@@ -36,17 +55,23 @@ bool pack_parse(Pack *p, const uint8_t *d, size_t n) {
         memcpy(t->stock_sha1, d + o, 20); o += 20;
         memcpy(t->expect_sha1, d + o, 20); o += 20;
         t->nops = rd32le(d + o); o += 4;
-        t->ops = calloc(t->nops ? t->nops : 1, sizeof(PackOp));
-        if (!t->ops) { pack_free(p); return false; }
-        for (uint32_t k = 0; k < t->nops; k++) {
-            PackOp *op = &t->ops[k];
-            NEED(3); op->type = d[o]; uint16_t nl = rd16le(d + o + 1); o += 3;
-            NEED(nl + 4);
-            if (nl >= sizeof op->name) { pack_free(p); return false; }
-            memcpy(op->name, d + o, nl); o += nl;
-            op->size = rd32le(d + o); o += 4;
-            NEED(op->size);
-            op->data = d + o; o += op->size;
+        if (!parse_ops(d, n, &o, t->nops, &t->ops)) { pack_free(p); return false; }
+    }
+    if (version == 3) {
+        NEED(4);
+        p->npro = rd32le(d + o); o += 4;
+        p->pro = calloc(p->npro ? p->npro : 1, sizeof(PackPro));
+        if (!p->pro) { pack_free(p); return false; }
+        for (uint32_t i = 0; i < p->npro; i++) {
+            PackPro *e = &p->pro[i];
+            NEED(2); uint16_t pl = rd16le(d + o); o += 2;
+            NEED(pl + 1 + 20 + 4);
+            if (pl >= sizeof e->path) { pack_free(p); return false; }
+            memcpy(e->path, d + o, pl); o += pl;
+            e->mask = d[o++];
+            memcpy(e->expect_sha1, d + o, 20); o += 20;
+            e->nops = rd32le(d + o); o += 4;
+            if (!parse_ops(d, n, &o, e->nops, &e->ops)) { pack_free(p); return false; }
         }
     }
     return o == n;
@@ -54,7 +79,10 @@ bool pack_parse(Pack *p, const uint8_t *d, size_t n) {
 
 void pack_free(Pack *p) {
     for (uint32_t i = 0; p->t && i < p->count; i++) free(p->t[i].ops);
+    for (uint32_t i = 0; p->pro && i < p->npro; i++) free(p->pro[i].ops);
     free(p->t);
+    free(p->pro);
+    p->pro = NULL; p->npro = 0;
     free(p->managed);
     p->t = NULL; p->count = 0; p->managed = NULL; p->nmanaged = 0;
 }
@@ -79,7 +107,23 @@ static bool apply_textures(const PackOp *op, const uint8_t *stock, size_t n, Buf
     return true;
 }
 
-static bool build_szs(const PackTarget *t, const uint8_t *stock, size_t n, Buf *out, const char **why) {
+static bool apply_op(const PackOp *op, Sarc *s, const uint8_t *dec, const uint8_t **files, size_t *sizes, Buf *bufs, const char **why) {
+    int i = sarc_find(s, op->name);
+    if (i < 0) return fail(why, "file not in archive");
+    bool ok;
+    if (op->type == OP_DELTA)
+        ok = delta_apply(dec + s->e[i].start, s->e[i].end - s->e[i].start, op->data, op->size, &bufs[i]) || fail(why, "delta");
+    else ok = apply_textures(op, dec + s->e[i].start, s->e[i].end - s->e[i].start, &bufs[i], why);
+    files[i] = bufs[i].p; sizes[i] = bufs[i].n;
+    return ok;
+}
+
+static bool in_pro(const PackPro *pro, const char *name) {
+    for (uint32_t k = 0; pro && k < pro->nops; k++) if (!strcmp(pro->ops[k].name, name)) return true;
+    return false;
+}
+
+static bool build_szs(const PackTarget *t, const PackPro *pro, const uint8_t *stock, size_t n, Buf *out, const char **why) {
     Buf dec = {0}, sar = {0};
     Sarc s;
     if (!yaz0_decompress(stock, n, &dec)) return fail(why, "yaz0 decompress");
@@ -88,15 +132,9 @@ static bool build_szs(const PackTarget *t, const uint8_t *stock, size_t n, Buf *
     size_t *sizes = calloc(s.count, sizeof *sizes);
     Buf *bufs = calloc(s.count, sizeof *bufs);
     bool ok = files && sizes && bufs;
-    for (uint32_t k = 0; ok && k < t->nops; k++) {
-        const PackOp *op = &t->ops[k];
-        int i = sarc_find(&s, op->name);
-        if (i < 0) { ok = fail(why, "file not in archive"); break; }
-        if (op->type == OP_DELTA)
-            ok = delta_apply(dec.p + s.e[i].start, s.e[i].end - s.e[i].start, op->data, op->size, &bufs[i]) || fail(why, "delta");
-        else ok = apply_textures(op, dec.p + s.e[i].start, s.e[i].end - s.e[i].start, &bufs[i], why);
-        files[i] = bufs[i].p; sizes[i] = bufs[i].n;
-    }
+    for (uint32_t k = 0; ok && k < t->nops; k++)
+        if (!in_pro(pro, t->ops[k].name)) ok = apply_op(&t->ops[k], &s, dec.p, files, sizes, bufs, why);
+    for (uint32_t k = 0; ok && pro && k < pro->nops; k++) ok = apply_op(&pro->ops[k], &s, dec.p, files, sizes, bufs, why);
     ok = ok && (sarc_repack(&s, files, sizes, &sar) || fail(why, "sarc repack"));
     ok = ok && (yaz0_compress(sar.p, sar.n, stock, out) || fail(why, "yaz0 compress"));
     for (int i = 0; bufs && i < s.count; i++) buf_free(&bufs[i]);
@@ -128,18 +166,37 @@ static bool build_zcmp(const PackTarget *t, const uint8_t *stock, size_t n, Sha1
     return ok;
 }
 
+const PackPro *pack_pro(const Pack *p, const PackTarget *t, uint32_t mask) {
+    uint32_t have = 0;                       // the Pro features this file has entries for
+    for (uint32_t i = 0; i < p->npro; i++) if (!strcmp(p->pro[i].path, t->path)) have |= p->pro[i].mask;
+    if (!(mask & have)) return NULL;
+    for (uint32_t i = 0; i < p->npro; i++)
+        if (!strcmp(p->pro[i].path, t->path) && p->pro[i].mask == (mask & have)) return &p->pro[i];
+    return NULL;
+}
+
 bool pack_build(const PackTarget *t, const uint8_t *stock, size_t n, Sha1Fn sha1, Buf *out, const char **why) {
+    return pack_build_pro(t, NULL, true, stock, n, sha1, out, NULL, why);
+}
+
+bool pack_build_pro(const PackTarget *t, const PackPro *pro, bool pro_strict, const uint8_t *stock, size_t n,
+                    Sha1Fn sha1, Buf *out, bool *ref_same, const char **why) {
     uint8_t h[20];
+    if (ref_same) *ref_same = true;
     sha1(h, stock, n);
     if (memcmp(h, t->stock_sha1, 20)) return fail(why, "stock file differs (firmware?)");
     out->n = 0;
     bool ok;
-    if (t->kind == KIND_SZS) ok = build_szs(t, stock, n, out, why);
+    if (pro && t->kind != KIND_SZS) return fail(why, "bad Pro entry");
+    if (t->kind == KIND_SZS) ok = build_szs(t, pro, stock, n, out, why);
     else if (t->kind == KIND_ZCMP) return build_zcmp(t, stock, n, sha1, out, why);
     else if (t->kind == KIND_RAW && t->nops == 1)
         ok = delta_apply(stock, n, t->ops[0].data, t->ops[0].size, out) || fail(why, "delta");
     else return fail(why, "bad target");
     if (!ok) return false;
     sha1(h, out->p, out->n);
-    return !memcmp(h, t->expect_sha1, 20) || fail(why, "result differs");
+    if (!pro) return !memcmp(h, t->expect_sha1, 20) || fail(why, "result differs");
+    bool same = !memcmp(h, pro->expect_sha1, 20);
+    if (ref_same) *ref_same = same;
+    return same || !pro_strict || fail(why, "result differs");
 }

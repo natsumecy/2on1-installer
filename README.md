@@ -30,6 +30,10 @@ settings, notifications, power menu, controllers, Album, keyboard, user select, 
 screens). Each screen's files carry all of 2on1's style changes for that screen, so styles are not
 chosen one by one. Screens not chosen stay (or go back to) stock.
 
+With your own successor files in `sdmc:/2on1/ns2/` (2on1 UI Pro), more rows appear: the successor's
+sounds, and its icons with their press animations (drawn on the console from your files, on the
+screens you chose). The data pack carries none of those pictures or sounds.
+
 Everything it keeps on the SD card is in one folder, `sdmc:/2on1/` (backups and an install marker).
 Deleting the last backup after removing 2on1 UI removes that folder too.
 
@@ -37,9 +41,14 @@ Deleting the last backup after removing 2on1 UI removes that folder too.
 
 - `DEVKITPRO=/opt/devkitpro make` (needs `switch-dev`).
 - The data pack is not in this repository (it is derived from console files); build it with
-  `python3 tools/mkpack.py <2on1-ui> <stock romfs> <basic build> romfs/basic.pack`.
+  `python3 tools/mkpack.py <2on1-ui> <stock romfs> <basic build> romfs/basic.pack --full <full build>`
+  (the full build gives the Pro icon changes; the pixels drawn from successor files are blanked).
 - Host tests: `make -C tests` targets (`host_pipeline`, `host_pack`, `host_tex`, `host_install`),
-  `tests/test_install.sh`; UI previews: `build-host/host_ui <font.ttf> <out dir>`.
+  `tests/test_install.sh`, `tests/pilimg_check.py` and `tests/ns2art_check.py` (C against Pillow /
+  2on1-ui); UI previews: `build-host/host_ui <font.ttf> <out dir>`.
+
+Pillow's resampling (`source/core/pilimg.c`) is re-implemented from Pillow 13's libImaging (HPND
+licence); the ASTC decoder in `source/third_party/astc` is from texture2ddecoder (MIT).
 
 This repository contains no Nintendo content: code, file paths and SHA-1 hashes only. Text is drawn
 with [stb_truetype](https://github.com/nothings/stb) (public domain) from the console's own font.

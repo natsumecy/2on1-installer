@@ -1,7 +1,7 @@
 """Build the installer's data pack from a stock romfs and a basic build of 2on1 UI.
 
 Pack (little-endian):
-  b'2O1P', u32 version (2), u32 managed path count, managed paths (u16 length + path each: every
+  b'2O1P', u32 version (3), u32 managed path count, managed paths (u16 length + path each: every
   file any 2on1 build may install, from 2on1-ui targets.json, removed before installing),
   u32 target count, then per target:
     u16 path length, path ('<tid>/romfs/...'), u8 kind (0 SZS, 1 RAW, 2 ZCMP),
@@ -12,19 +12,25 @@ Pack (little-endian):
 DELTA data is a tools/delta.py delta. TEXTURES (a BNTX with stock-derived textures, tools/texops.py):
   u32 delta length, delta from the stock BNTX to a template (the output with those textures
   blanked), u16 count, then per texture: u8 op (source/core/texops.h), u16 name length, name.
+Then (version 3) the Pro section: u32 entry count, per entry: u16 path length, path, u8 Pro mask
+(tools/texops.py PRO_*), 20 bytes SHA-1 of the output file a reference full build gives, u32 op
+count, ops as above (they replace the basic ops of the same archive members). An entry's
+TEXTURES ops may name op 16 (TEXOP_NS2): pixels drawn on the console from the user's successor
+icons (source/core/ns2art.c); the template has them blanked, the pack carries none of them.
 --private-textures ships BNTX files as plain deltas instead (console-derived data: testing only,
 never publish).
 
-usage: mkpack.py <2on1-ui> <stock-romfs> <basic-out> <out.pack> [--private-textures]
+usage: mkpack.py <2on1-ui> <stock-romfs> <basic-out> <out.pack> [--full <full-out>] [--private-textures]
 """
 import hashlib, os, struct, sys, zlib
 
 ui, stock, built, dst = sys.argv[1:5]
 private = '--private-textures' in sys.argv
+full = sys.argv[sys.argv.index('--full') + 1] if '--full' in sys.argv else None
 sys.path.insert(0, ui)
 sys.path.insert(0, os.path.dirname(__file__))
 import delta
-from texops import OPS
+from texops import OPS, NS2, TEXOP_NS2, PRO_ICONS, hud_member, hud_texture
 from twoonone.formats import yaz0, sarc, bntx
 
 root = os.path.join(built, 'atmosphere', 'contents')
@@ -104,8 +110,111 @@ import json
 managed = [e['path'] for e in json.load(open(os.path.join(ui, 'twoonone', 'targets.json')))['archives'] +
            json.load(open(os.path.join(ui, 'twoonone', 'targets.json')))['files']]
 mp = b''.join(struct.pack('<H', len(m.encode())) + m.encode() for m in managed)
-out = (b'2O1P' + struct.pack('<II', 2, len(managed)) + mp + struct.pack('<I', len(targets)) +
-       b''.join(targets))
+
+
+def graft(base, donor, names):
+    """`base` BNTX with textures `names` (header and data) taken from `donor`."""
+    if not names:
+        return base
+    rep = {}
+    for n in names:
+        t = bntx.texture(donor, n)
+        rep[n] = (bntx.raw(donor, t), t['w'], t['h'], t['layout'] & 7, t['fmt'], t['comp'])
+    out = bytearray(bntx.repack(base, rep))
+    for n in names:
+        o, d = bntx.texture(out, n)['brti'], bntx.texture(donor, n)['brti']
+        assert out[o + 0x16:o + 0x18] == donor[d + 0x16:d + 0x18]                    # mip count
+        out[o + 0x10:o + 0x38] = donor[d + 0x10:d + 0x38]
+        out[o + 0x54:o + 0x60] = donor[d + 0x54:d + 0x60]
+    return bytes(out)
+
+
+def tex_key(b, t):
+    o = t['brti']
+    return bytes(b[o + 0x10:o + 0x38]) + bytes(b[o + 0x54:o + 0x60]) + bntx.raw(b, t)
+
+
+def ns2_template(b):
+    """BNTX with the successor-derived pixels (tools/texops.py NS2) blanked, and their names."""
+    tpl = bytearray(b)
+    names = []
+    for t in bntx.textures(b):
+        if t['name'] not in NS2:
+            continue
+        fmt = t['fmt'] >> 8
+        bpe, div = {0x1d: (8, 4), 0x1c: (16, 4), 0x1e: (16, 4), 0x0b: (4, 1)}[fmt]
+        cells = NS2[t['name']]
+        if cells is None:
+            tpl[t['data']:t['data'] + t['size']] = bytes(t['size'])
+        else:
+            cols, which = cells
+            bh = 1 << (t['layout'] & 7)
+            gw = ((t['w'] + div - 1) // div * bpe + 63) // 64
+            for c in which:
+                for by in range(16):
+                    for bx in range(16):
+                        x, y = (c % cols) * 16 + bx, (c // cols) * 16 + by
+                        a = t['data'] + bntx._gob(x * bpe, y, gw, bh)
+                        tpl[a:a + bpe] = bytes(bpe)
+        names.append(t['name'])
+    return bytes(tpl), names
+
+
+pro = []
+if full:
+    froot = os.path.join(full, 'atmosphere', 'contents')
+    for d, _, fs in sorted(os.walk(root)):
+        for f in sorted(fs):
+            rel = os.path.relpath(os.path.join(d, f), root)
+            if not f.endswith('.szs') or not os.path.exists(os.path.join(froot, rel)):
+                continue
+            sraw = open(os.path.join(stock, rel), 'rb').read()
+            sd = yaz0.decompress(sraw)
+            st, bs = sarc.read(sd), sarc.read(yaz0.decompress(open(os.path.join(root, rel), 'rb').read()))
+            fu = sarc.read(yaz0.decompress(open(os.path.join(froot, rel), 'rb').read()))
+            if bs == fu:
+                continue
+            variant, ops = dict(bs), []
+            for name in sorted(bs):
+                if fu[name] == bs[name]:
+                    continue
+                if name.endswith('.bntx'):
+                    tb = {t['name']: t for t in bntx.textures(bs[name])}
+                    tf = {t['name']: t for t in bntx.textures(fu[name])}
+                    assert set(tb) == set(tf), rel
+                    icons = [n for n in tf if tex_key(fu[name], tf[n]) != tex_key(bs[name], tb[n]) and not hud_texture(n)]
+                    if not icons:
+                        continue
+                    v = graft(bs[name], fu[name], icons)
+                    tv = {t['name']: t for t in bntx.textures(v)}
+                    for n in tv:                              # icons as the full build, the rest as basic
+                        ref = (fu[name], tf[n]) if n in icons else (bs[name], tb[n])
+                        assert tex_key(v, tv[n]) == tex_key(*ref), (rel, n)
+                    variant[name] = v
+                    tpl, derived = ns2_template(v)
+                    derived = [n for n in derived if n in icons]
+                    dd = delta.encode(st[name], tpl)
+                    literal += delta.literal_bytes(dd)
+                    body = struct.pack('<I', len(dd)) + dd + struct.pack('<H', len(derived))
+                    for n in derived:
+                        nb = n.encode()
+                        body += struct.pack('<BH', TEXOP_NS2, len(nb)) + nb
+                    ops.append(op(1, name, body))
+                elif not hud_member(name):
+                    variant[name] = fu[name]
+                    dd = delta.encode(st[name], fu[name])
+                    literal += delta.literal_bytes(dd)
+                    ops.append(op(0, name, dd))
+            if not ops:
+                continue
+            expect = yaz0.compress(sarc.repack(sd, variant), sraw[:16])
+            p = rel.encode()
+            pro.append(struct.pack('<H', len(p)) + p + bytes([PRO_ICONS]) + hashlib.sha1(expect).digest() +
+                       struct.pack('<I', len(ops)) + b''.join(ops))
+            print('pro icons:', rel, len(ops), 'members')
+
+out = (b'2O1P' + struct.pack('<II', 3, len(managed)) + mp + struct.pack('<I', len(targets)) +
+       b''.join(targets) + struct.pack('<I', len(pro)) + b''.join(pro))
 open(dst, 'wb').write(out)
 print('%d targets, %d KB, literal %d KB%s' % (len(targets), len(out) // 1024, literal // 1024,
                                               '  (PRIVATE: contains texture data)' if private else ''))

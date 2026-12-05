@@ -11,6 +11,10 @@ enum {
     TEXOP_VGC_CELL0 = 4,     // start ring atlas: cell 0 = re-encoded stock ring (nav_rings.atlas)
     TEXOP_MII_LOGO = 5,      // Settings Mii logo on transparent background (logos.mii)
     TEXOP_AMIIBO_LOGO = 6,   // Settings amiibo logo: letters mask + marks (logos.amiibo)
+    TEXOP_NS2 = 16,          // Pro icons: drawn from the user's successor icons (ns2art.c)
 };
+struct Ns2Art;
+// The pictures TEXOP_NS2 writes (NULL: TEXOP_NS2 fails).
+void texops_set_art(const struct Ns2Art *a);
 
 bool texop_apply(int op, const char *name, const uint8_t *stock, size_t stock_n, uint8_t *out, size_t out_n, const char **why);

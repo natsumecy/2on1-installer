@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "install.h"
+#include "texops.h"
 #include "prosnd.h"
 
 #define PATHMAX 512
@@ -153,7 +154,7 @@ static void prune_own(const Env *e) {
 }
 
 // One file to build: a pack target, or a Pro sound file made from a stock file.
-typedef struct { const PackTarget *t; PackTarget src; int snd; } Job;     // snd: -1 pack, -2 qlaunch, -3 myPage, >= 0 overlay #
+typedef struct { const PackTarget *t; const PackPro *pro; PackTarget src; int snd; } Job;     // snd: -1 pack, -2 qlaunch, -3 myPage, >= 0 overlay #
 #define SND_QLAUNCH "0100000000001000/romfs/sound/qlaunch.bfsar"
 #define SND_MYPAGE "0100000000001013/romfs/sound/myPage.bfsar"
 
@@ -167,13 +168,15 @@ static void add_snd(Job *j, int *n, const char *path, int snd) {
 
 static const char *job_path(const Job *j) { return j->t ? j->t->path : j->src.path; }
 
-static bool build_job(const Env *e, const Job *j, const ProSounds *snd, uint8_t **d, size_t *n, const char **why) {
+static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t **d, size_t *n, const char **why) {
     uint8_t *stock; size_t sn;
     if (!e->read(e->read_ctx, j->t ? j->t : &j->src, &stock, &sn, why)) return false;
     bool ok;
     if (j->t) {
         Buf out = {0};
-        ok = pack_build(j->t, stock, sn, e->sha1, &out, why);
+        texops_set_art(j->pro ? snd->art : NULL);
+        ok = pack_build_pro(j->t, j->pro, e->pro_strict, stock, sn, e->sha1, &out, NULL, why);
+        texops_set_art(NULL);
         *d = out.p; *n = out.n;
         if (!ok) buf_free(&out);
     } else if (j->snd == -2) { ok = prosnd_qlaunch(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
@@ -183,10 +186,11 @@ static bool build_job(const Env *e, const Job *j, const ProSounds *snd, uint8_t 
     return ok;
 }
 
-bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProSounds *snd, const char **why) {
+bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs *snd, const char **why) {
     char staging[PATHMAX], path[PATHMAX], dst[PATHMAX];
     if (parts & PARTS_LAYOUT) parts |= PART_BIT(PART_BASE);
     if ((parts & PARTS_SOUND) && (!snd || !snd->sys || !snd->ovl)) return fail(why, "the successor sound files are missing");
+    if ((parts & PART_BIT(PART_ICONS)) && (!snd || !snd->art)) return fail(why, "the successor icons are missing");
     Job *jobs = calloc(p->count + 2 + prosnd_overlay_count(), sizeof *jobs);
     int nj = 0;
     if (!jobs) return fail(why, "out of memory");
@@ -195,6 +199,7 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProSounds 
         if (k < 0 || !(parts & PART_BIT(k))) continue;
         if ((parts & PART_BIT(PART_SND_USER)) && !strcmp(p->t[i].path, SND_MYPAGE)) continue;   // made below
         jobs[nj].t = &p->t[i];
+        jobs[nj].pro = parts & PART_BIT(PART_ICONS) ? pack_pro(p, &p->t[i], PRO_ICONS) : NULL;
         jobs[nj++].snd = -1;
     }
     if (parts & PART_BIT(PART_SND_HOME)) add_snd(jobs, &nj, SND_QLAUNCH, -2);

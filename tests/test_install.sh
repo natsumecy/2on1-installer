@@ -40,3 +40,11 @@ $B $PACK $STOCK $R parts fffe $NS2  # everything
 cmp -s $REF/myPage.bfsar $R/atmosphere/contents/0100000000001013/romfs/sound/myPage.bfsar && echo "myPage = Pro version"
 ( cd $BASIC && for f in $(find . -type f ! -name myPage.bfsar); do cmp -s $f $R/atmosphere/contents/$f || echo "DIFF $f"; done ); echo "layouts = basic build"
 $B $PACK $STOCK $R parts 0 2>&1 | grep -q "nothing is chosen" && echo "empty choice refused"
+# Pro icons: files checked against the reference SHA-1s in the pack (host_install is strict)
+$B $PACK $STOCK $R parts 11ffe $NS2 | grep -q "parts ok" && echo "Pro icons = reference"
+for f in 0100000000001000/romfs/lyt/Flaunch.szs 0100000000001000/romfs/lyt/Notification.szs 0100000000001000/romfs/lyt/Set.szs \
+         0100000000001004/romfs/lyt/DataErase.szs 010000000000100D/romfs/lyt/PhotoViewer.szs; do
+    cmp -s $FULL/$f $R/atmosphere/contents/$f || echo "DIFF from full build: $f"; done; echo "icon-only files = full build"
+cmp -s $BASIC/0100000000001000/romfs/lyt/Entrance.szs $R/atmosphere/contents/0100000000001000/romfs/lyt/Entrance.szs && echo "HUD files stay basic"
+$B $PACK $STOCK $R parts 10000 $NS2 2>&1 | grep -q "nothing is chosen" && echo "icons alone refused"
+$B $PACK $STOCK $R parts 11ffe 2>&1 | grep -q "successor icons are missing" && echo "icons without files refused"

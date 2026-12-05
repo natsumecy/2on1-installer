@@ -79,8 +79,8 @@ int main(int argc, char **argv) {
         shots[i].v.screen = S_PARTS; shots[i].v.parts = PARTS_LAYOUT & ~PART_BIT(PART_ALBUM) & ~PART_BIT(PART_KEYBOARD);
         shots[i].v.psel = 1; shots[i].v.frame = 120;
     }
-    shots[13].v.pro = shots[13].v.pro_ok = true; shots[13].v.ns2 = &ok; shots[13].v.psel = 13;
-    shots[13].v.parts |= PART_BIT(PART_SND_HOME) | PART_BIT(PART_SND_OVERLAY);
+    shots[13].v.pro = shots[13].v.pro_ok = true; shots[13].v.ns2 = &ok; shots[13].v.psel = 12;
+    shots[13].v.parts |= PART_BIT(PART_ICONS) | PART_BIT(PART_SND_HOME) | PART_BIT(PART_SND_OVERLAY);
     shots[14].v.pro = true; shots[14].v.ns2 = &bad; shots[14].v.psel = 12;
     shots[15].v.psel = 12;
     shots[16].v.screen = S_CONFIRM_INSTALL; shots[16].v.dsel = 1; shots[16].v.psel = 12;
