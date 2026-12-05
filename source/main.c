@@ -191,7 +191,7 @@ static void confirm_install(void) {
     if (k == 12) snprintf(what, sizeof what, "2on1 UI");
     else if (k) snprintf(what, sizeof what, "%d of the 12 screens of 2on1 UI", k);
     else snprintf(what, sizeof what, "The successor sounds");
-    show(S_CONFIRM_INSTALL, "%s%s will be built from\nthis console's system files and installed.\n\n%s\nThe console restarts afterwards.",
+    show(S_CONFIRM_INSTALL, "%s%s will be built from this console's system files and installed.\n\n%s\nThe console restarts afterwards.",
          what, ico && snd && k ? " with the successor look and sounds" : ico ? " with the successor look" : k && snd ? " and the sounds" : "",
          g_v.state == STATE_NONE ? "No theme files are in the way." :
          g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
@@ -217,9 +217,9 @@ static void run(Screen what) {
     }
     bool ok = k == 0 ? install_parts(&e, &g_pack, g_v.parts, &g_snd, &why) : k == 1 ? uninstall_all(&e, &g_pack, &why)
                      : restore_backup(&e, &g_pack, name, &why);
-    if (ok) show(S_RESTART, "%s\n\nThe console must restart so HOME loads the new files.%s%s",
+    if (ok) show(S_RESTART, "%s\nRestart the console so HOME loads the new files.%s%s",
                  k == 0 ? "2on1 UI is installed." : k == 1 ? "2on1 has been removed." : "The backup has been restored.",
-                 k == 2 ? "" : "\nBackup of the previous files: sdmc:/2on1/backups/", k == 2 ? "" : st);
+                 k == 2 ? "" : "\n\nBackup of the previous files:\nsdmc:/2on1/backups/", k == 2 ? "" : st);
     else show(S_ERROR, "%s", why);
 }
 

@@ -84,15 +84,15 @@ int main(int argc, char **argv) {
     shots[14].v.pro = true; shots[14].v.ns2 = &bad; shots[14].v.psel = 12;
     shots[15].v.psel = 12;
     shots[16].v.screen = S_CONFIRM_INSTALL; shots[16].v.dsel = 1; shots[16].v.psel = 12;
-    shots[16].v.message = "10 of the 12 screens of 2on1 UI will be built from\nthis console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
+    shots[16].v.message = "2on1 UI with the successor look and sounds will be built from this console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
     shots[17].v.light = true; shots[17].v.pro = shots[17].v.pro_ok = true; shots[17].v.ns2 = &ok; shots[17].v.psel = 14;
     shots[1].v.sel = MAIN_RESTORE; shots[1].v.frame = 200;
     shots[2].v.screen = S_CONFIRM_INSTALL; shots[2].v.dsel = 1;
-    shots[2].v.message = "2on1 UI will be built from this console's\nsystem files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
+    shots[2].v.message = "2on1 UI will be built from this console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
     shots[3].v.screen = S_PROGRESS; shots[3].v.ptitle = "Installing"; shots[3].v.pwhat = "0100000000001000/romfs/lyt/Set.szs";
     shots[3].v.pdone = 31; shots[3].v.ptotal = 53;
     shots[4].v.screen = S_RESTART;
-    shots[4].v.message = "2on1 UI is installed.\n\nThe console must restart so HOME loads the new files.\nBackup: sdmc:/2on1/backups/20261205-031544";
+    shots[4].v.message = "2on1 UI is installed.\nRestart the console so HOME loads the new files.\n\nBackup of the previous files:\nsdmc:/2on1/backups/20261205-131645";
     shots[5].v.screen = S_BACKUPS; shots[5].v.backup_sel = 1; shots[5].v.frame = 300;
     shots[6].v.screen = S_CONFIRM_DELETE; shots[6].v.backup_sel = 1;
     shots[6].v.message = "The backup from 2026-12-05  02:02:07\nis deleted from the SD card.\nThe files installed now are not changed.";

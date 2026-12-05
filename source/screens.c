@@ -294,14 +294,77 @@ static void backups_screen(const View *v, bool focus) {
 }
 
 // ---- dialogs ----
-static int dlg_h(const View *v) { return 64 + lines(v->message) * 36 + 40 + DLG_BTN_H; }
+#define DLG_TEXT_W (DLG_W - 80)
+
+// The text with extra line breaks so no line is wider than maxw (breaks between words; a single
+// word wider than maxw stays on its own line).
+static void wrap_text(const char *s, int size, int maxw, char *out, size_t cap) {
+    size_t o = 0;
+    char line[400];
+    while (*s && o + 2 < cap) {
+        const char *e = strchr(s, '\n');
+        size_t n = e ? (size_t)(e - s) : strlen(s), ln = 0;
+        for (size_t i = 0; i < n;) {
+            size_t j = i;                                    // next word: s[i..j), with its leading spaces
+            while (j < n && s[j] == ' ') j++;
+            while (j < n && s[j] != ' ') j++;
+            size_t keep = ln;
+            if (ln + (j - i) < sizeof line - 1) { memcpy(line + ln, s + i, j - i); ln += j - i; line[ln] = 0; }
+            if (keep && ui_text_width(size, line) > maxw) {  // break before this word
+                line[keep] = 0;
+                o += (size_t)snprintf(out + o, cap - o, "%s\n", line);
+                size_t k = i;
+                while (k < j && s[k] == ' ') k++;
+                ln = j - k;
+                memcpy(line, s + k, ln); line[ln] = 0;
+            }
+            i = j;
+            if (o + 2 >= cap) break;
+        }
+        line[ln] = 0;
+        o += (size_t)snprintf(out + o, cap - o, "%s%s", line, e ? "\n" : "");
+        if (o >= cap) { o = cap - 1; break; }
+        s += n + (e != NULL);
+    }
+    out[o < cap ? o : cap - 1] = 0;
+}
+// wrap each paragraph at the narrowest width that keeps its line count, so lines come out even
+// (no single word left alone on the last line)
+static void wrap_even(const char *s, int size, int maxw, char *out, size_t cap) {
+    size_t o = 0;
+    char para[512], tmp[1024];
+    while (*s && o + 1 < cap) {
+        const char *e = strchr(s, '\n');
+        size_t n = e ? (size_t)(e - s) : strlen(s);
+        if (n >= sizeof para) n = sizeof para - 1;
+        memcpy(para, s, n); para[n] = 0;
+        wrap_text(para, size, maxw, tmp, sizeof tmp);
+        int want = lines(tmp), lo = maxw / 3, hi = maxw;
+        while (want > 1 && lo < hi) {                    // smallest width with the same line count
+            int mid = (lo + hi) / 2;
+            wrap_text(para, size, mid, tmp, sizeof tmp);
+            if (lines(tmp) == want) hi = mid; else lo = mid + 1;
+        }
+        wrap_text(para, size, hi, tmp, sizeof tmp);
+        o += (size_t)snprintf(out + o, cap - o, "%s%s", tmp, e ? "\n" : "");
+        if (o >= cap) { o = cap - 1; break; }
+        s += (e ? (size_t)(e - s) : strlen(s)) + (e != NULL);
+    }
+    out[o < cap ? o : cap - 1] = 0;
+}
+static const char *dlg_text(const View *v) {
+    static char buf[1024];
+    wrap_even(v->message ? v->message : "", 24, DLG_TEXT_W, buf, sizeof buf);
+    return buf;
+}
+static int dlg_h(const View *v) { return 64 + lines(dlg_text(v)) * 36 + 40 + DLG_BTN_H; }
 static int dlg_y(const View *v) { return (UI_H - dlg_h(v)) / 2; }
 static bool two_buttons(Screen s) { return s >= S_CONFIRM_INSTALL && s <= S_CONFIRM_DELETE; }
 
 static void dialog(const View *v) {
     int x = (UI_W - DLG_W) / 2, y = dlg_y(v), h = dlg_h(v);
     ui_rect(x, y, DLG_W, h, 21, DIALOG);
-    paragraph(UI_W / 2, y + 64 + 10, 24, 36, v->screen == S_ERROR ? BAD : FG, v->message, true);
+    paragraph(UI_W / 2, y + 64 + 10, 24, 36, v->screen == S_ERROR ? BAD : FG, dlg_text(v), true);
     int by = y + h - DLG_BTN_H;
     ui_hline(x, by, DLG_W, 1, LINE, 0);
     if (two_buttons(v->screen)) {
