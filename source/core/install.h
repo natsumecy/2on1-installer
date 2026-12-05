@@ -1,0 +1,28 @@
+#pragma once
+#include "pack.h"
+
+// Install / uninstall / restore on an SD card root ("sdmc:" on the console, a folder in tests).
+typedef bool (*StockReader)(void *ctx, const PackTarget *t, uint8_t **data, size_t *n, const char **why);
+typedef void (*ProgressFn)(void *ctx, int done, int total, const char *what);
+
+typedef struct {
+    const char *root;
+    Sha1Fn sha1;
+    StockReader read; void *read_ctx;
+    ProgressFn progress; void *progress_ctx;
+    const char *stamp;       // backup folder name, e.g. "20261205-021500"
+} Env;
+
+enum { STATE_NONE = 0, STATE_BASIC = 1, STATE_OTHER = 2 };
+// STATE_BASIC: installed by this app; STATE_OTHER: 2on1 (or other) files present at our paths.
+int install_state(const Env *e, const Pack *p);
+
+// Build everything into <root>/2on1/staging first (nothing changes if a build fails), back up
+// every managed file to <root>/2on1/backups/<stamp>/, remove them, move the new files in.
+bool install_basic(const Env *e, const Pack *p, const char **why);
+// Back up, then remove every managed file (back to the stock look).
+bool uninstall_all(const Env *e, const Pack *p, const char **why);
+// Remove managed files, then copy back the files of backup <name>.
+bool restore_backup(const Env *e, const Pack *p, const char *name, const char **why);
+// Backup folder names, newest first. Returns the count (at most max).
+int list_backups(const Env *e, char names[][32], int max);

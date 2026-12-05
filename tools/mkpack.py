@@ -1,7 +1,9 @@
 """Build the installer's data pack from a stock romfs and a basic build of 2on1 UI.
 
 Pack (little-endian):
-  b'2O1P', u32 version (1), u32 target count, then per target:
+  b'2O1P', u32 version (2), u32 managed path count, managed paths (u16 length + path each: every
+  file any 2on1 build may install, from 2on1-ui targets.json, removed before installing),
+  u32 target count, then per target:
     u16 path length, path ('<tid>/romfs/...'), u8 kind (0 SZS, 1 RAW, 2 ZCMP),
     20 bytes stock SHA-1, 20 bytes expected SHA-1 (SZS/RAW: the output file; ZCMP: its
     decompressed payload), u32 op count, ops:
@@ -98,7 +100,12 @@ for d, _, fs in sorted(os.walk(root)):
         p = rel.encode()
         targets.append(struct.pack('<H', len(p)) + p + bytes([kind]) + hashlib.sha1(s).digest() +
                        hashlib.sha1(expect).digest() + struct.pack('<I', len(ops)) + b''.join(ops))
-out = b'2O1P' + struct.pack('<II', 1, len(targets)) + b''.join(targets)
+import json
+managed = [e['path'] for e in json.load(open(os.path.join(ui, 'twoonone', 'targets.json')))['archives'] +
+           json.load(open(os.path.join(ui, 'twoonone', 'targets.json')))['files']]
+mp = b''.join(struct.pack('<H', len(m.encode())) + m.encode() for m in managed)
+out = (b'2O1P' + struct.pack('<II', 2, len(managed)) + mp + struct.pack('<I', len(targets)) +
+       b''.join(targets))
 open(dst, 'wb').write(out)
 print('%d targets, %d KB, literal %d KB%s' % (len(targets), len(out) // 1024, literal // 1024,
                                               '  (PRIVATE: contains texture data)' if private else ''))

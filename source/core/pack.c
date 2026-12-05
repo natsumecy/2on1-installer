@@ -9,12 +9,22 @@
 
 bool pack_parse(Pack *p, const uint8_t *d, size_t n) {
     memset(p, 0, sizeof *p);
-    if (n < 12 || memcmp(d, "2O1P", 4) || rd32le(d + 4) != 1) return false;
-    p->count = rd32le(d + 8);
-    p->t = calloc(p->count, sizeof(PackTarget));
-    if (!p->t) return false;
+    if (n < 12 || memcmp(d, "2O1P", 4) || rd32le(d + 4) != 2) return false;
     size_t o = 12;
 #define NEED(k) do { if (o + (k) > n) { pack_free(p); return false; } } while (0)
+    p->nmanaged = rd32le(d + 8);
+    p->managed = calloc(p->nmanaged ? p->nmanaged : 1, sizeof *p->managed);
+    if (!p->managed) return false;
+    for (uint32_t i = 0; i < p->nmanaged; i++) {
+        NEED(2); uint16_t l = rd16le(d + o); o += 2;
+        NEED(l);
+        if (l >= sizeof p->managed[i]) { pack_free(p); return false; }
+        memcpy(p->managed[i], d + o, l); o += l;
+    }
+    NEED(4);
+    p->count = rd32le(d + o); o += 4;
+    p->t = calloc(p->count ? p->count : 1, sizeof(PackTarget));
+    if (!p->t) { pack_free(p); return false; }
     for (uint32_t i = 0; i < p->count; i++) {
         PackTarget *t = &p->t[i];
         NEED(2); uint16_t pl = rd16le(d + o); o += 2;
@@ -45,7 +55,8 @@ bool pack_parse(Pack *p, const uint8_t *d, size_t n) {
 void pack_free(Pack *p) {
     for (uint32_t i = 0; p->t && i < p->count; i++) free(p->t[i].ops);
     free(p->t);
-    p->t = NULL; p->count = 0;
+    free(p->managed);
+    p->t = NULL; p->count = 0; p->managed = NULL; p->nmanaged = 0;
 }
 
 static bool fail(const char **why, const char *w) { *why = w; return false; }

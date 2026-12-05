@@ -17,3 +17,7 @@ $(OUT)/host_pack: host_pack.c ../source/core/*.c ../source/core/*.h
 $(OUT)/host_tex: host_tex.c ../source/core/*.c ../source/core/*.h
 	mkdir -p $(OUT)
 	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_tex.c ../source/core/*.c -lz
+
+$(OUT)/host_install: host_install.c ../source/core/*.c ../source/core/*.h
+	mkdir -p $(OUT)
+	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_install.c ../source/core/*.c -lz

@@ -13,7 +13,7 @@ typedef struct {
     uint32_t nops;
     PackOp *ops;
 } PackTarget;
-typedef struct { uint32_t count; PackTarget *t; } Pack;
+typedef struct { uint32_t count; PackTarget *t; uint32_t nmanaged; char (*managed)[160]; } Pack;
 
 bool pack_parse(Pack *p, const uint8_t *d, size_t n);
 void pack_free(Pack *p);
