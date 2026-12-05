@@ -89,11 +89,11 @@ int main(int argc, char **argv) {
     shots[14].v.pro = true; shots[14].v.ns2 = &bad; shots[14].v.psel = 12;
     shots[15].v.psel = 12;
     shots[16].v.screen = S_CONFIRM_INSTALL; shots[16].v.dsel = 1; shots[16].v.psel = 12;
-    shots[16].v.message = "2on1 UI with the Switch 2 look and sounds will be built from this console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
+    shots[16].v.message = "2on1 UI with the Switch 2 look and sounds will be built from this console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\n\nThe console restarts afterwards.";
     shots[17].v.light = true; shots[17].v.pro = shots[17].v.pro_ok = true; shots[17].v.ns2 = &ok; shots[17].v.psel = 14;
     shots[1].v.sel = MAIN_RESTORE; shots[1].v.frame = 200;
     shots[2].v.screen = S_CONFIRM_INSTALL; shots[2].v.dsel = 1;
-    shots[2].v.message = "2on1 UI will be built from this console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
+    shots[2].v.message = "2on1 UI will be built from this console's system files and installed.\n\nFiles from another tool (or another 2on1 version) are at the paths 2on1 uses. They are replaced and kept in a backup: restore it to get them back. Other files are left alone.\n\nThe console restarts afterwards.";
     shots[3].v.screen = S_PROGRESS; shots[3].v.ptitle = "Installing"; shots[3].v.pwhat = "0100000000001000/romfs/lyt/Set.szs";
     shots[3].v.pdone = 31; shots[3].v.ptotal = 53;
     shots[4].v.screen = S_RESTART;

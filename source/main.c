@@ -192,11 +192,11 @@ static void confirm_install(void) {
     if (k == 12) snprintf(what, sizeof what, "2on1 UI");
     else if (k) snprintf(what, sizeof what, "%d of the 12 screens of 2on1 UI", k);
     else snprintf(what, sizeof what, "The Switch 2 sounds");
-    show(S_CONFIRM_INSTALL, "%s%s will be built from this console's system files and installed.\n\n%s\nThe console restarts afterwards.",
+    show(S_CONFIRM_INSTALL, "%s%s will be built from this console's system files and installed.\n\n%s\n\nThe console restarts afterwards.",
          what, ico && snd && k ? " with the Switch 2 look and sounds" : ico ? " with the Switch 2 look" : k && snd ? " and the sounds" : "",
          g_v.state == STATE_NONE ? "No theme files are in the way." :
          g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
-         "The files there now (another 2on1 version, or a theme\nfrom another tool) are backed up first.");
+         "Files from another tool (or another 2on1 version) are at the paths 2on1 uses. They are replaced and kept in a backup: restore it to get them back. Other files are left alone.");
 }
 
 static void run(Screen what) {
