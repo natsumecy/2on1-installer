@@ -16,6 +16,7 @@
 #include "keys.h"
 #include "nca.h"
 #include "derive.h"
+#include "core/pack.h"
 #include "targets.h"
 
 #define DATA_ARCHIVE_MIN 0x0100000000000800ULL
@@ -55,103 +56,88 @@ static Result open_title(NcmContentMetaDatabase *db, NcmContentStorage *cs, u64 
     return R_SUCCEEDED(rc) ? romfs_open(r, cs, &cid, k, stage) : rc;
 }
 
-// Check every target with keys k; if ref is given, compare each section key with ref's.
-static void check_all(NcmContentMetaDatabase *db, NcmContentStorage *cs, const Keys *k, const Keys *ref) {
-    int ok = 0, diff = 0, missing = 0, unopened = 0;
-    u64 done[64];
-    int ndone = 0;
-    for (size_t i = 0; i < TARGET_COUNT; i++) {
-        u64 tid = TARGETS[i].tid;
-        bool seen = false;
-        for (int j = 0; j < ndone; j++) if (done[j] == tid) seen = true;
-        if (seen) continue;
-        done[ndone++] = tid;
-
-        int nfiles = 0;
-        for (size_t j = i; j < TARGET_COUNT; j++) if (TARGETS[j].tid == tid) nfiles++;
-        Romfs r;
-        const char *stage;
-        Result rc = open_title(db, cs, tid, k, &r, &stage);
-        if (R_FAILED(rc)) {
-            out("%016llX FAIL at %s (%04d-%04d)\n", tid, stage, 2000 + R_MODULE(rc), R_DESCRIPTION(rc));
-            unopened += nfiles;
-            continue;
-        }
-        const char *same_key = "";
-        if (ref) {
-            Romfs r2;
-            if (R_SUCCEEDED(open_title(db, cs, tid, ref, &r2, &stage))) {
-                same_key = memcmp(r.key, r2.key, 0x10) ? ", key DIFFERS from prod.keys" : ", key = prod.keys";
-                romfs_close(&r2);
-            }
-        }
-        out("%016llX opened (key area %d, gen %d%s)\n", tid, r.key_index, r.key_gen, same_key);
-        for (size_t j = i; j < TARGET_COUNT; j++) {
-            if (TARGETS[j].tid != tid) continue;
-            u8 *buf;
-            u64 size;
-            rc = romfs_read(&r, TARGETS[j].path, &buf, &size);
-            if (R_FAILED(rc)) { missing++; out("    MISS %s\n", TARGETS[j].path); continue; }
-            bool same = sha1_is(buf, size, TARGETS[j].sha1);
-            free(buf);
-            if (same) ok++; else diff++;
-            if (g_log) fprintf(g_log, "    %s %s %llu\n", same ? "ok  " : "DIFF", TARGETS[j].path, (unsigned long long)size);
-            if (!same) printf("    DIFF %s\n", TARGETS[j].path);
-        }
-        romfs_close(&r);
-    }
-    out("\nok %d  diff %d  missing %d  unopened %d  (of %d)\n", ok, diff, missing, unopened, (int)TARGET_COUNT);
+static bool mkdirs(const char *path) {               // parent directories of path
+    char tmp[512];
+    snprintf(tmp, sizeof tmp, "%s", path);
+    for (char *p = tmp + 6; *p; p++)
+        if (*p == '/') { *p = 0; mkdir(tmp, 0777); *p = '/'; }
+    return true;
 }
 
-static void dump_bfsar(NcmContentMetaDatabase *db, NcmContentStorage *cs, const Keys *k) {
-    Romfs r;
-    const char *stage;
-    if (R_FAILED(open_title(db, cs, 0x0100000000001000ULL, k, &r, &stage))) { out("dump: open failed at %s\n", stage); return; }
-    u8 *buf;
-    u64 size;
-    if (R_SUCCEEDED(romfs_read(&r, "/sound/qlaunch.bfsar", &buf, &size))) {
-        mkdir("sdmc:/2on1-dump", 0777);
-        FILE *f = fopen("sdmc:/2on1-dump/qlaunch.bfsar", "wb");
-        bool ok = f && fwrite(buf, 1, size, f) == size;
-        if (f) fclose(f);
-        out("dump: qlaunch.bfsar %llu bytes -> sdmc:/2on1-dump/ %s\n\n", (unsigned long long)size, ok ? "ok" : "WRITE FAILED");
-        free(buf);
-    } else out("dump: qlaunch.bfsar not found\n\n");
-    romfs_close(&r);
+static bool write_file(const char *path, const void *d, size_t n) {
+    mkdirs(path);
+    FILE *f = fopen(path, "wb");
+    if (!f) return false;
+    bool ok = fwrite(d, 1, n, f) == n;
+    return fclose(f) == 0 && ok;
 }
 
-static void probe(void) {
-    static Keys file_keys, derived;
-    bool have_file = keys_from_file(&file_keys, "sdmc:/switch/prod.keys");
+static void sha1_fn(void *dst, const void *src, size_t n) { sha1CalculateHash(dst, src, n); }
+
+// Dry run: build every target from the console's own files into sdmc:/2on1-test/ (nothing is
+// installed).
+static void dry_run(void) {
+    static Keys keys;
+    out("Deriving keys on the console...\n");
+    if (g_log) { fclose(g_log); g_log = NULL; }        // no SD access while FS is debugged
+    static char dlog[2048];
+    dlog[0] = 0;
+    bool derived = keys_derive(&keys, dlog, sizeof dlog);
+    g_log = fopen("sdmc:/2on1-probe.txt", "a");
+    if (!derived) { out("%sderivation failed\n", dlog); return; }
+    out("keys ok\n");
+
+    FILE *pf = fopen("romfs:/basic.pack", "rb");
+    if (!pf) { out("no pack in romfs\n"); splCryptoExit(); return; }
+    fseek(pf, 0, SEEK_END); size_t pn = ftell(pf); fseek(pf, 0, SEEK_SET);
+    uint8_t *pd = malloc(pn);
+    bool rd = pd && fread(pd, 1, pn, pf) == pn;
+    fclose(pf);
+    Pack pack;
+    if (!rd || !pack_parse(&pack, pd, pn)) { out("bad pack\n"); free(pd); splCryptoExit(); return; }
+    out("pack: %u targets\n\n", pack.count);
 
     NcmContentMetaDatabase db;
     NcmContentStorage cs;
-    Result rc = ncmOpenContentMetaDatabase(&db, NcmStorageId_BuiltInSystem);
-    if (R_FAILED(rc)) { out("ncm db %04d-%04d\n", 2000 + R_MODULE(rc), R_DESCRIPTION(rc)); return; }
-    rc = ncmOpenContentStorage(&cs, NcmStorageId_BuiltInSystem);
-    if (R_FAILED(rc)) { out("ncm storage %04d-%04d\n", 2000 + R_MODULE(rc), R_DESCRIPTION(rc)); ncmContentMetaDatabaseClose(&db); return; }
-
-    if (have_file) dump_bfsar(&db, &cs, &file_keys);
-    else out("no prod.keys: skipping the bfsar dump and the key comparison\n\n");
-
-    // No SD card access while FS is being debugged: close the report first.
-    out("Deriving keys on the console (reading FS memory)...\n");
-    if (g_log) { fclose(g_log); g_log = NULL; }
-    static char dlog[2048];
-    dlog[0] = 0;
-    bool derived_ok = keys_derive(&derived, dlog, sizeof dlog);
-    g_log = fopen("sdmc:/2on1-probe.txt", "a");
-    out("%s", dlog);
-    if (derived_ok) {
-        if (have_file)
-            out("header key %s prod.keys\n\n", memcmp(derived.header_key, file_keys.header_key, 0x20) ? "DIFFERS from" : "=");
-        check_all(&db, &cs, &derived, have_file ? &file_keys : NULL);
-        splCryptoExit();
-    } else {
-        out("derivation FAILED\n");
+    if (R_FAILED(ncmOpenContentMetaDatabase(&db, NcmStorageId_BuiltInSystem)) ||
+        R_FAILED(ncmOpenContentStorage(&cs, NcmStorageId_BuiltInSystem))) { out("ncm failed\n"); return; }
+    u64 t0 = armGetSystemTick();
+    int ok = 0, bad = 0;
+    Romfs r;
+    u64 open_tid = 0;
+    for (u32 i = 0; i < pack.count; i++) {
+        const PackTarget *t = &pack.t[i];
+        const char *stage;
+        if (t->tid != open_tid) {
+            if (open_tid) romfs_close(&r);
+            open_tid = 0;
+            if (R_FAILED(open_title(&db, &cs, t->tid, &keys, &r, &stage))) { out("FAIL %s: open (%s)\n", t->path, stage); bad++; continue; }
+            open_tid = t->tid;
+        }
+        const char *inner = strstr(t->path, "/romfs/") + 6;
+        u8 *stock;
+        u64 sn;
+        if (R_FAILED(romfs_read(&r, inner, &stock, &sn))) { out("FAIL %s: read\n", t->path); bad++; continue; }
+        Buf o = {0};
+        const char *why = "";
+        u64 t1 = armGetSystemTick();
+        bool built = pack_build(t, stock, sn, sha1_fn, &o, &why);
+        free(stock);
+        char dst[512];
+        snprintf(dst, sizeof dst, "sdmc:/2on1-test/atmosphere/contents/%s", t->path);
+        if (built && write_file(dst, o.p, o.n)) {
+            ok++;
+            out("ok   %s (%llu ms)\n", t->path, armTicksToNs(armGetSystemTick() - t1) / 1000000);
+        } else { bad++; out("FAIL %s: %s\n", t->path, built ? "write" : why); }
+        buf_free(&o);
     }
+    if (open_tid) romfs_close(&r);
     ncmContentStorageClose(&cs);
     ncmContentMetaDatabaseClose(&db);
+    splCryptoExit();
+    out("\nbuilt %d, failed %d, %llu s\n", ok, bad, armTicksToNs(armGetSystemTick() - t0) / 1000000000);
+    pack_free(&pack);
+    free(pd);
 }
 
 int main(int argc, char *argv[]) {
@@ -162,8 +148,10 @@ int main(int argc, char *argv[]) {
     padInitializeDefault(&pad);
     g_log = fopen("sdmc:/2on1-probe.txt", "w");
 
-    out("2on1 installer probe v5 - keys derived on the console\n\n");
-    probe();
+    out("2on1 installer dry run v6 - building the basic version into sdmc:/2on1-test/\n\n");
+    romfsInit();
+    dry_run();
+    romfsExit();
     out("Report: sdmc:/2on1-probe.txt\n\nPress + to exit\n");
     if (g_log) fclose(g_log);
 
