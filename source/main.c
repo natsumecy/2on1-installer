@@ -352,6 +352,28 @@ static void back(void) {
     }
 }
 
+// Up/down in lists: one step on the press; held, it repeats after a short pause. On the D-pad the
+// repeat is steady; on a stick it speeds up with the tilt, so a full tilt runs down a list quickly.
+static int list_step(PadState *pad, u64 down) {
+    static int held, dir;
+    if (down & HidNpadButton_AnyDown) { held = 0; dir = 1; return 1; }
+    if (down & HidNpadButton_AnyUp) { held = 0; dir = -1; return -1; }
+    u64 b = padGetButtons(pad);
+    int d = (b & HidNpadButton_AnyDown) ? 1 : (b & HidNpadButton_AnyUp) ? -1 : 0;
+    if (!d || d != dir) { held = 0; dir = d; return 0; }
+    held++;
+    if (held < 18) return 0;                                 // ~0.3 s before repeating
+    int every = 6;                                           // D-pad: 10 rows a second
+    if (!(b & (HidNpadButton_Up | HidNpadButton_Down))) {    // stick: 6 (half tilt) .. 2 frames (full)
+        HidAnalogStickState l = padGetStickPos(pad, 0), r = padGetStickPos(pad, 1);
+        int y = abs(l.y) > abs(r.y) ? abs(l.y) : abs(r.y);
+        float t = (y - 16384) / 16383.0f;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        every = 6 - (int)(t * 4 + 0.5f);
+    }
+    return (held - 18) % every == 0 ? d : 0;
+}
+
 int main(int argc, char *argv[]) {
     romfsInit();
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
@@ -391,8 +413,14 @@ int main(int argc, char *argv[]) {
         int *sel = g_v.screen == S_MAIN ? &g_v.sel : g_v.screen == S_PARTS ? &g_v.psel : &g_v.backup_sel;
         int n = g_v.screen == S_MAIN ? MAIN_COUNT : g_v.screen == S_PARTS ? screens_parts_count(&g_v) : g_v.nbackups;
         bool dialog = g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE;
-        if (list && (k & HidNpadButton_AnyDown)) { if (*sel + 1 < n) { (*sel)++; audio_play(SND_NAVI); } else audio_play(SND_LIMIT); }
-        if (list && (k & HidNpadButton_AnyUp)) { if (*sel > 0) { (*sel)--; audio_play(SND_NAVI); } else audio_play(SND_LIMIT); }
+        if (list) {
+            int step = list_step(&pad, k);
+            if (step) {
+                int to = *sel + step;
+                if (to >= 0 && to < n) { *sel = to; audio_play(SND_NAVI); }
+                else if (k & (HidNpadButton_AnyDown | HidNpadButton_AnyUp)) audio_play(SND_LIMIT);  // only on the press
+            }
+        }
         if (dialog && (k & HidNpadButton_AnyLeft)) { if (g_v.dsel != 0) audio_play(SND_FOCUS); else audio_play(SND_LIMIT); g_v.dsel = 0; }
         if (dialog && (k & HidNpadButton_AnyRight)) { if (g_v.dsel != 1) audio_play(SND_FOCUS); else audio_play(SND_LIMIT); g_v.dsel = 1; }
         if ((k & HidNpadButton_Plus) && g_v.screen != S_RESTART) break;
