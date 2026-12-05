@@ -5,7 +5,11 @@ FIX ?=
 
 $(OUT)/host_pipeline: host_pipeline.c ../source/core/*.c ../source/core/*.h
 	mkdir -p $(OUT)
-	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_pipeline.c ../source/core/*.c
+	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_pipeline.c ../source/core/*.c -lz
 
 test: $(OUT)/host_pipeline
 	$(OUT)/host_pipeline $(FIX)
+
+$(OUT)/host_pack: host_pack.c ../source/core/*.c ../source/core/*.h
+	mkdir -p $(OUT)
+	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_pack.c ../source/core/*.c -lz
