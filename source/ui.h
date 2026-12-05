@@ -15,6 +15,10 @@ typedef uint32_t Color;                  // 0xAABBGGRR (RGBA8888 little-endian)
 // fonts: the main (standard) font and an optional fallback for code points it lacks
 bool ui_font(const void *main, const void *fallback);
 void ui_font_free(void);
+// Simplified Chinese font: last fallback for everything, and first for CJK code points when on
+// (Chinese UI; the main font's kanji are the Japanese forms).
+bool ui_font_zh(const void *zh);
+void ui_font_zh_first(bool on);
 
 // drawing target (stride in pixels)
 void ui_target(uint32_t *px, int stride);

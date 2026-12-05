@@ -9,8 +9,8 @@
 
 static uint32_t *g_px;
 static int g_stride;
-static stbtt_fontinfo g_font, g_fallback;
-static bool g_have_fallback;
+static stbtt_fontinfo g_font, g_fallback, g_zh;
+static bool g_have_fallback, g_have_zh, g_zh_first;
 
 // ---- fonts ----
 typedef struct { uint32_t cp; int size, w, h, xoff, yoff, adv; unsigned char *bmp; } Glyph;
@@ -24,8 +24,20 @@ bool ui_font(const void *main, const void *fallback) {
     return true;
 }
 
+bool ui_font_zh(const void *zh) {
+    const unsigned char *z = zh;
+    g_have_zh = z && stbtt_InitFont(&g_zh, z, stbtt_GetFontOffsetForIndex(z, 0));
+    return g_have_zh;
+}
+
+void ui_font_zh_first(bool on) {
+    if (on == g_zh_first) return;
+    g_zh_first = on;
+    ui_font_free();                                        // cached glyphs may come from the other font
+}
+
 void ui_font_free(void) {
-    for (int i = 0; i < NCACHE; i++) { free(g_cache[i].bmp); g_cache[i].bmp = NULL; }
+    for (int i = 0; i < NCACHE; i++) { free(g_cache[i].bmp); g_cache[i].bmp = NULL; g_cache[i].cp = 0; }
 }
 
 static Glyph *glyph(uint32_t cp, int size) {
@@ -33,8 +45,13 @@ static Glyph *glyph(uint32_t cp, int size) {
     if (g->bmp && g->cp == cp && g->size == size) return g;
     free(g->bmp);
     stbtt_fontinfo *f = &g_font;
-    int idx = stbtt_FindGlyphIndex(f, cp), adv, lsb;
-    if (!idx && g_have_fallback && (idx = stbtt_FindGlyphIndex(&g_fallback, cp))) f = &g_fallback;
+    int idx = 0, adv, lsb;
+    bool cjk = cp >= 0x2E80;                               // CJK, kana, fullwidth forms
+    if (cjk && g_zh_first && g_have_zh && (idx = stbtt_FindGlyphIndex(&g_zh, cp))) f = &g_zh;
+    else if ((idx = stbtt_FindGlyphIndex(&g_font, cp))) f = &g_font;
+    else if (g_have_fallback && (idx = stbtt_FindGlyphIndex(&g_fallback, cp))) f = &g_fallback;
+    else if (g_have_zh && (idx = stbtt_FindGlyphIndex(&g_zh, cp))) f = &g_zh;
+    else f = &g_font;
     float sc = stbtt_ScaleForMappingEmToPixels(f, size);
     stbtt_GetGlyphHMetrics(f, idx, &adv, &lsb);
     g->cp = cp; g->size = size; g->adv = (int)lroundf(adv * sc);

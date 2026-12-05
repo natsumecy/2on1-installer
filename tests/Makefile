@@ -24,6 +24,6 @@ $(OUT)/host_%: host_%.c $(DEPS) $(OUT)/libft.a
 test: $(OUT)/host_pipeline
 	$(OUT)/host_pipeline $(FIX)
 
-$(OUT)/host_ui: host_ui.c ../source/ui.c ../source/ui.h ../source/screens.c ../source/screens.h
+$(OUT)/host_ui: host_ui.c ../source/ui.c ../source/ui.h ../source/screens.c ../source/screens.h ../source/i18n.c ../source/i18n.h
 	@mkdir -p $(OUT)
-	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_ui.c ../source/ui.c ../source/screens.c -lz -lm
+	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_ui.c ../source/ui.c ../source/screens.c ../source/i18n.c -lz -lm

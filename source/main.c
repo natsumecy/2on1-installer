@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <switch.h>
 #include "keys.h"
 #include "nca.h"
@@ -12,6 +14,7 @@
 #include "ui.h"
 #include "ui_nx.h"
 #include "screens.h"
+#include "i18n.h"
 #include "audio.h"
 #include "core/install.h"
 #include "core/ns2.h"
@@ -30,7 +33,7 @@ static NcmContentMetaDatabase g_db;
 static NcmContentStorage g_cs;
 static Romfs g_rom;
 static u64 g_rom_tid;
-static char g_fw[32], g_message[512], g_backups[16][32], g_backup_fw[16][16];
+static char g_fw[32], g_message[1024], g_backups[16][32], g_backup_fw[16][16];
 static View g_v;
 static Ns2Report g_ns2;
 static ProInputs g_snd;                          // made when a Pro part is installed
@@ -67,9 +70,48 @@ static void draw(void) {
 
 static void progress(void *ctx, int done, int total, const char *what) {
     g_v.screen = S_PROGRESS;
-    g_v.ptitle = ctx; g_v.pwhat = what; g_v.pdone = done; g_v.ptotal = total;
+    g_v.ptitle = ctx; g_v.pwhat = tr_msg(what); g_v.pdone = done; g_v.ptotal = total;
     g_v.frame++;
     draw();
+}
+
+// ---- language: the console's, unless one is chosen here (sdmc:/2on1/settings.txt, only then) ----
+#define SETTINGS "sdmc:/2on1/settings.txt"
+static void apply_lang(void) {
+    Lang l = g_v.lang_choice ? (Lang)(g_v.lang_choice - 1) : (Lang)g_v.lang_system;
+    i18n_set(l);
+    ui_font_zh_first(l == LANG_ZH);
+}
+
+static void load_lang(void) {
+    u64 code = 0; SetLanguage sl = SetLanguage_ENUS;
+    if (R_SUCCEEDED(setInitialize())) {
+        if (R_SUCCEEDED(setGetSystemLanguage(&code))) setMakeLanguage(code, &sl);
+        setExit();
+    }
+    g_v.lang_system = i18n_from_system((int)sl);
+    g_v.lang_choice = 0;
+    FILE *f = fopen(SETTINGS, "r");
+    if (f) {
+        char line[64];
+        while (fgets(line, sizeof line, f)) {
+            static const char *const CODE[LANG_COUNT] = {"en", "zh", "ja"};
+            for (int l = 0; l < LANG_COUNT; l++)
+                if (!strncmp(line, "lang ", 5) && !strncmp(line + 5, CODE[l], 2)) g_v.lang_choice = l + 1;
+        }
+        fclose(f);
+    }
+    apply_lang();
+}
+
+static void save_lang(int choice) {
+    g_v.lang_choice = choice;
+    apply_lang();
+    if (!choice) { remove(SETTINGS); rmdir("sdmc:/2on1"); return; }   // the folder goes when nothing else is in it
+    static const char *const CODE[LANG_COUNT] = {"en", "zh", "ja"};
+    mkdir("sdmc:/2on1", 0777);
+    FILE *f = fopen(SETTINGS, "w");
+    if (f) { fprintf(f, "lang %s\n", CODE[choice - 1]); fclose(f); }
 }
 
 static void refresh_state(void) {
@@ -105,7 +147,7 @@ static bool load_successor_sounds(const char **why) {
         char path[256];
         snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[k ? NS2_OVL_SND : NS2_SYS_SND]);
         FILE *f = fopen(path, "rb");
-        if (!f) { *why = "Cannot read the Switch 2 sound files."; return false; }
+        if (!f) { *why = tr(T_ERR_SOUNDS); return false; }
         fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
         uint8_t *raw = malloc(rn ? rn : 1);
         bool ok = raw && fread(raw, 1, rn, f) == rn;
@@ -113,7 +155,7 @@ static bool load_successor_sounds(const char **why) {
         uint8_t *out = NULL;
         ok = ok && ns2_unzstd(raw, rn, &out, n);
         free(raw);
-        if (!ok) { *why = "Cannot read the Switch 2 sound files."; return false; }
+        if (!ok) { *why = tr(T_ERR_SOUNDS); return false; }
         *d = out;
     }
     return true;
@@ -126,7 +168,7 @@ static bool load_successor_icons(const char **why) {
     char path[256];
     snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[NS2_LAYOUT]);
     FILE *f = fopen(path, "rb");
-    if (!f) { *why = "Cannot read the Switch 2 layout file."; return false; }
+    if (!f) { *why = tr(T_ERR_LAYOUT); return false; }
     fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *raw = malloc(rn ? rn : 1), *lay = NULL;
     size_t ln = 0, bn = 0;
@@ -136,7 +178,7 @@ static bool load_successor_icons(const char **why) {
     free(raw);
     const uint8_t *b = ok ? ns2_member(lay, ln, "__Combined.bntx", &bn) : NULL;
     Ns2Art *a = b ? malloc(sizeof *a) : NULL;
-    const char *w = "Cannot read the Switch 2 layout file.";
+    const char *w = tr(T_ERR_LAYOUT);
     ok = a && ns2art_make(a, b, bn, &w);
     free(lay);
     if (!ok) { free(a); *why = w; return false; }
@@ -152,7 +194,7 @@ static bool load_successor_font(const char **why) {
     char path[256];
     snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[NS2_FONT]);
     FILE *f = fopen(path, "rb");
-    *why = "Cannot read the Switch 2 font file.";
+    *why = tr(T_ERR_FONT);
     if (!f) return false;
     fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *raw = malloc(rn ? rn : 1), *arc = NULL, *ttf = NULL;
@@ -183,24 +225,23 @@ static int count_bits(uint32_t m) { int n = 0; for (; m; m &= m - 1) n++; return
 
 static void confirm_install(void) {
     if (!(g_v.parts & (PARTS_LAYOUT | PARTS_SOUND))) {
-        show(S_INFO, g_v.parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD)) ? "The Switch 2 icons and digits go on the screens\nyou choose: choose at least one screen." : "Choose at least one screen.");
+        show(S_INFO, "%s", tr(g_v.parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD)) ? T_CHOOSE_SCREEN_PRO : T_CHOOSE_SCREEN));
         return;
     }
     int k = count_bits(g_v.parts & PARTS_LAYOUT);
     bool ico = k && (g_v.parts & (PART_BIT(PART_ICONS) | PART_BIT(PART_HUD))), snd = g_v.parts & PARTS_SOUND;
-    char what[96];
-    if (k == 12) snprintf(what, sizeof what, "2on1 UI");
-    else if (k) snprintf(what, sizeof what, "%d of the 12 screens of 2on1 UI", k);
-    else snprintf(what, sizeof what, "The Switch 2 sounds");
-    show(S_CONFIRM_INSTALL, "%s%s will be built from this console's system files and installed.\n\n%s\n\nThe console restarts afterwards.",
-         what, ico && snd && k ? " with the Switch 2 look and sounds" : ico ? " with the Switch 2 look" : k && snd ? " and the sounds" : "",
-         g_v.state == STATE_NONE ? "No theme files are in the way." :
-         g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
-         "Files from another tool (or another 2on1 version) are at the paths 2on1 uses. They are replaced and kept in a backup: restore it to get them back. Other files are left alone.");
+    char what[128], build[320];
+    if (k == 12) snprintf(what, sizeof what, "%s", tr(T_CF_ALL));
+    else if (k) snprintf(what, sizeof what, tr(T_CF_SOME), k);
+    else snprintf(what, sizeof what, "%s", tr(T_CF_SOUNDS));
+    snprintf(build, sizeof build, tr(T_CF_BUILD), what,
+             ico && snd && k ? tr(T_CF_WITH_LOOK_SOUNDS) : ico ? tr(T_CF_WITH_LOOK) : k && snd ? tr(T_CF_AND_SOUNDS) : "");
+    show(S_CONFIRM_INSTALL, "%s\n\n%s\n\n%s", build,
+         tr(g_v.state == STATE_NONE ? T_CF_NONE : g_v.state == STATE_BASIC ? T_CF_BASIC : T_CF_OTHER), tr(T_CF_RESTARTS));
 }
 
 static void run(Screen what) {
-    static const char *titles[] = {"Installing", "Removing 2on1", "Restoring"};
+    const char *titles[] = {tr(T_PR_INSTALLING), tr(T_PR_REMOVING), tr(T_PR_RESTORING)};
     int k = what == S_CONFIRM_INSTALL ? 0 : what == S_CONFIRM_REMOVE ? 1 : 2;
     char st[32];
     stamp(st);
@@ -208,26 +249,26 @@ static void run(Screen what) {
     const char *why = "";
     char name[32];
     snprintf(name, sizeof name, "%s", g_backups[g_v.backup_sel]);
-    if (k == 0 && (g_v.parts & PARTS_SOUND) && !load_successor_sounds(&why)) { show(S_ERROR, "%s", why); return; }
+    if (k == 0 && (g_v.parts & PARTS_SOUND) && !load_successor_sounds(&why)) { show(S_ERROR, "%s", tr_msg(why)); return; }
     if (k == 0 && (g_v.parts & PART_BIT(PART_ICONS)) && (g_v.parts & PARTS_LAYOUT)) {
-        progress((void *)titles[0], 0, 1, "drawing the Switch 2 icons");
-        if (!load_successor_icons(&why)) { show(S_ERROR, "%s", why); return; }
+        progress((void *)titles[0], 0, 1, tr(T_PR_ICONS));
+        if (!load_successor_icons(&why)) { show(S_ERROR, "%s", tr_msg(why)); return; }
     }
     if (k == 0 && (g_v.parts & PART_BIT(PART_HUD)) && (g_v.parts & PARTS_LAYOUT) && !load_successor_font(&why)) {
-        show(S_ERROR, "%s", why); return;
+        show(S_ERROR, "%s", tr_msg(why)); return;
     }
     bool ok = k == 0 ? install_parts(&e, &g_pack, g_v.parts, &g_snd, &why) : k == 1 ? uninstall_all(&e, &g_pack, &why)
                      : restore_backup(&e, &g_pack, name, &why);
-    if (ok) show(S_RESTART, "%s\nRestart the console so HOME loads the new files.%s%s",
-                 k == 0 ? "2on1 UI is installed." : k == 1 ? "2on1 has been removed." : "The backup has been restored.",
-                 k == 2 ? "" : "\n\nBackup of the previous files:\nsdmc:/2on1/backups/", k == 2 ? "" : st);
-    else show(S_ERROR, "%s", why);
+    char bk[160] = "";
+    if (k != 2) snprintf(bk, sizeof bk, tr(T_DONE_BACKUP), st);
+    if (ok) show(S_RESTART, "%s\n%s%s", tr(k == 0 ? T_DONE_INSTALL : k == 1 ? T_DONE_REMOVE : T_DONE_RESTORE), tr(T_DONE_RESTART), bk);
+    else show(S_ERROR, "%s", tr_msg(why));
 }
 
 static void delete_selected(void) {
     Env e = {"sdmc:"};
     const char *why = NULL;
-    if (!delete_backup(&e, g_backups[g_v.backup_sel], &why)) { show(S_ERROR, "Could not delete the backup:\n%s", why); return; }
+    if (!delete_backup(&e, g_backups[g_v.backup_sel], &why)) { show(S_ERROR, tr(T_DELETE_FAILED), tr_msg(why)); return; }
     refresh_state();
     g_v.screen = S_BACKUPS;
 }
@@ -242,20 +283,20 @@ static bool prepare(char *err, size_t n) {
     g_v.fw = g_fw;
     g_v.fw_ok = HOSVER_MAJOR(v) == 23 && HOSVER_MINOR(v) == 5;
     FILE *f = fopen("romfs:/basic.pack", "rb");
-    if (!f) { snprintf(err, n, "The data pack is missing from this app."); return false; }
+    if (!f) { snprintf(err, n, "%s", tr(T_ERR_NO_PACK)); return false; }
     fseek(f, 0, SEEK_END); size_t pn = ftell(f); fseek(f, 0, SEEK_SET);
     g_pack_data = malloc(pn);
     bool rd = g_pack_data && fread(g_pack_data, 1, pn, f) == pn;
     fclose(f);
-    if (!rd || !pack_parse(&g_pack, g_pack_data, pn)) { snprintf(err, n, "The data pack is damaged."); return false; }
+    if (!rd || !pack_parse(&g_pack, g_pack_data, pn)) { snprintf(err, n, "%s", tr(T_ERR_BAD_PACK)); return false; }
     if (R_FAILED(ncmInitialize()) || R_FAILED(ncmOpenContentMetaDatabase(&g_db, NcmStorageId_BuiltInSystem)) ||
-        R_FAILED(ncmOpenContentStorage(&g_cs, NcmStorageId_BuiltInSystem))) { snprintf(err, n, "Cannot open the system storage."); return false; }
-    progress((void *)"Preparing", 0, 0, "Reading the system keys...");
+        R_FAILED(ncmOpenContentStorage(&g_cs, NcmStorageId_BuiltInSystem))) { snprintf(err, n, "%s", tr(T_ERR_STORAGE)); return false; }
+    progress((void *)tr(T_PR_PREPARING), 0, 0, tr(T_PR_KEYS));
     char dlog[1024] = "";
     if (!keys_derive(&g_keys, dlog, sizeof dlog)) {
         // fall back to a Lockpick_RCM key file
         if (!keys_from_file(&g_keys, "sdmc:/switch/prod.keys")) {
-            snprintf(err, n, "Could not read this console's keys.\nRun Lockpick_RCM once, then start this app again.");
+            snprintf(err, n, "%s", tr(T_ERR_KEYS));
             return false;
         }
     }
@@ -263,7 +304,7 @@ static bool prepare(char *err, size_t n) {
     // 2on1 UI Pro is offered only when the user has put the files there (nothing hints at it otherwise)
     g_v.pro = ns2_folder_exists(NS2_DIR);
     if (g_v.pro) {
-        progress((void *)"Preparing", 0, 0, "Checking sdmc:/2on1/ns2...");
+        progress((void *)tr(T_PR_PREPARING), 0, 0, tr(T_PR_NS2));
         g_v.pro_ok = ns2_check(NS2_DIR, &g_ns2);
         g_v.ns2 = &g_ns2;
     }
@@ -300,7 +341,7 @@ static bool activate(void) {                     // false = leave the app
         case MAIN_INSTALL: open_parts(); break;
         case MAIN_RESTORE: refresh_state(); g_v.backup_sel = 0; g_v.screen = S_BACKUPS; break;
         case MAIN_REMOVE:
-            show(S_CONFIRM_REMOVE, "Every 2on1 file in atmosphere/contents is removed,\nso HOME looks stock again.\n\nThey are backed up first. The console restarts afterwards.");
+            show(S_CONFIRM_REMOVE, "%s", tr(T_CF_REMOVE));
             break;
         default: return false;
         }
@@ -309,21 +350,17 @@ static bool activate(void) {                     // false = leave the app
         int item = screens_parts_item(&g_v, g_v.psel);
         if (item == ITEM_INSTALL) confirm_install();
         else if (item < PART_COUNT) g_v.parts ^= PART_BIT(item);
-        else if (item == ITEM_NS2) { char t[400]; screens_ns2_text(&g_v, t, sizeof t); show(S_INFO, "%s", t); }
+        else if (item == ITEM_NS2) { char t[1024]; screens_ns2_text(&g_v, t, sizeof t); show(S_INFO, "%s", t); }
         break;
     }
     case S_BACKUPS:
         if (g_v.nbackups) {
             pretty(g_backups[g_v.backup_sel], d, sizeof d);
             const char *bfw = g_backup_fw[g_v.backup_sel];
-            char warn[200] = "";
-            if (!bfw[0])
-                snprintf(warn, sizeof warn, "\n\nThis backup does not say which system version it was made on. "
-                         "Restore it only if it is from %s.", g_fw);
-            else if (strcmp(bfw, g_fw))
-                snprintf(warn, sizeof warn, "\n\nThis backup was made on system %s, this console now runs %s. "
-                         "Files made for another version can stop HOME from starting.", bfw, g_fw);
-            show(S_CONFIRM_RESTORE, "The 2on1 files installed now are replaced by the files of the backup from %s.%s\n\nThe console restarts afterwards.", d, warn);
+            char warn[320] = "";
+            if (!bfw[0]) snprintf(warn, sizeof warn, tr(T_CF_RESTORE_UNKNOWN), g_fw);
+            else if (strcmp(bfw, g_fw)) snprintf(warn, sizeof warn, tr(T_CF_RESTORE_OTHER), bfw, g_fw);
+            show(S_CONFIRM_RESTORE, tr(T_CF_RESTORE), d, warn);
         }
         break;
     case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE:
@@ -343,6 +380,10 @@ static bool activate(void) {                     // false = leave the app
     case S_ABOUT:
         g_v.screen = S_MAIN;
         break;
+    case S_LANG:
+        save_lang(g_v.lsel);
+        g_v.screen = S_MAIN;
+        break;
     case S_ERROR:
         if (g_v.fatal) return false;
         refresh_state();
@@ -360,7 +401,7 @@ static void back(void) {
         g_v.screen = screens_under(g_v.screen); break;
     case S_ERROR: if (!g_v.fatal) { refresh_state(); g_v.screen = S_MAIN; } break;
     case S_INFO: g_v.screen = S_PARTS; break;
-    case S_ABOUT: g_v.screen = S_MAIN; break;
+    case S_ABOUT: case S_LANG: g_v.screen = S_MAIN; break;
     default: break;
     }
 }
@@ -400,7 +441,8 @@ int main(int argc, char *argv[]) {
     g_v.backups = (const char (*)[32])g_backups;
     g_v.backup_fw = (const char (*)[16])g_backup_fw;
     g_v.message = g_message;
-    char err[256];
+    load_lang();
+    char err[512];
     if (!prepare(err, sizeof err)) { show(S_ERROR, "%s", err); g_v.fatal = true; }
     else { g_v.screen = S_MAIN; load_sounds(); audio_play(SND_STARTUP); }
     bool touching = false;
@@ -418,14 +460,15 @@ int main(int argc, char *argv[]) {
                     if (g_v.screen == S_MAIN) g_v.sel = i;
                     else if (g_v.screen == S_BACKUPS) g_v.backup_sel = i;
                     else if (g_v.screen == S_PARTS) g_v.psel = i;
+                    else if (g_v.screen == S_LANG) g_v.lsel = i;
                     else g_v.dsel = i;
                     k |= HidNpadButton_A;
                 }
             }
         }
-        bool list = g_v.screen == S_MAIN || g_v.screen == S_BACKUPS || g_v.screen == S_PARTS;
-        int *sel = g_v.screen == S_MAIN ? &g_v.sel : g_v.screen == S_PARTS ? &g_v.psel : &g_v.backup_sel;
-        int n = g_v.screen == S_MAIN ? MAIN_COUNT : g_v.screen == S_PARTS ? screens_parts_count(&g_v) : g_v.nbackups;
+        bool list = g_v.screen == S_MAIN || g_v.screen == S_BACKUPS || g_v.screen == S_PARTS || g_v.screen == S_LANG;
+        int *sel = g_v.screen == S_MAIN ? &g_v.sel : g_v.screen == S_PARTS ? &g_v.psel : g_v.screen == S_LANG ? &g_v.lsel : &g_v.backup_sel;
+        int n = g_v.screen == S_MAIN ? MAIN_COUNT : g_v.screen == S_PARTS ? screens_parts_count(&g_v) : g_v.screen == S_LANG ? LANG_ROWS : g_v.nbackups;
         bool dialog = g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE;
         if (list) {
             int step = list_step(&pad, k);
@@ -441,13 +484,19 @@ int main(int argc, char *argv[]) {
         if ((k & HidNpadButton_X) && g_v.screen == S_BACKUPS && g_v.nbackups) {
             char d[40];
             pretty(g_backups[g_v.backup_sel], d, sizeof d);
-            show(S_CONFIRM_DELETE, "The backup from %s\nis deleted from the SD card.\nThe files installed now are not changed.", d);
+            show(S_CONFIRM_DELETE, tr(T_CF_DELETE), d);
             audio_play(SND_DIALOG);
             k &= ~(u64)HidNpadButton_A;
         }
+        if ((k & HidNpadButton_Minus) && g_v.screen == S_MAIN && !g_v.fatal) {
+            audio_play(SND_DECIDE);
+            g_v.lsel = g_v.lang_choice;
+            g_v.screen = S_LANG;
+            audio_play(SND_DIALOG);
+        }
         if ((k & HidNpadButton_Y) && g_v.screen == S_MAIN && !g_v.fatal) {
             audio_play(SND_DECIDE);
-            show(S_ABOUT, "%s", SCREENS_ABOUT);
+            show(S_ABOUT, "%s", tr(T_ABOUT));
             audio_play(SND_DIALOG);
         }
         if ((k & HidNpadButton_X) && g_v.screen == S_PARTS) {

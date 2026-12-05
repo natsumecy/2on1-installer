@@ -9,12 +9,11 @@
 typedef enum {
     S_MAIN, S_BACKUPS, S_PARTS,                              // list screens
     S_CONFIRM_INSTALL, S_CONFIRM_REMOVE, S_CONFIRM_RESTORE, S_CONFIRM_DELETE,   // two-button dialogs
-    S_PROGRESS, S_RESTART, S_ERROR, S_INFO, S_ABOUT          // one-button dialogs (S_INFO: a note on the parts screen)
+    S_PROGRESS, S_RESTART, S_ERROR, S_INFO, S_ABOUT, S_LANG          // one-button dialogs (S_INFO: a note on the parts screen)
 } Screen;
 
 // Every row opens the next step (a screen or a confirmation); About is Y, Exit is +.
 enum { MAIN_INSTALL, MAIN_RESTORE, MAIN_REMOVE, MAIN_COUNT };
-extern const char *const SCREENS_ABOUT;
 // rows of the parts screen besides the parts themselves
 enum { ITEM_NS2 = 100, ITEM_INSTALL = 101 };
 enum { STATE_SHOWN_NONE, STATE_SHOWN_BASIC, STATE_SHOWN_OTHER };
@@ -40,6 +39,9 @@ typedef struct {
     const Ns2Report *ns2;
     bool light;                      // the console's light theme
     unsigned frame;                  // animation clock (60 per second)
+    int lang_choice;                 // 0 = same as the console, else Lang + 1
+    int lang_system;                 // Lang of the console's system language
+    int lsel;                        // language picker row (0 = same as the console)
 } View;
 
 void screens_draw(const View *v);
@@ -52,3 +54,4 @@ int screens_parts_count(const View *v);
 int screens_parts_item(const View *v, int row);   // PART_* or ITEM_*
 // Screen a dialog sits on.
 Screen screens_under(Screen s);
+#define LANG_ROWS 4                      // language picker: same as the console, English, 简体中文, 日本語
