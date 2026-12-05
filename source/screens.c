@@ -73,9 +73,10 @@ static void cursor(const View *v, int x, int y, int w, int h, int r) {
 }
 
 // ---- frame: header, footer, guide ----
-static void logo(int x, int y) {          // a small ring-and-dot mark, drawn in code
-    ui_rainbow(x, y, 34, 34, 17, 4, 0);
-    ui_circle(x + 17, y + 17, 6.5f, FG);
+static void logo(int x, int y) {          // two stacked tiles: the successor's (ring) on the console's
+    ui_rainbow(x + 11, y, 23, 23, 7, 3, 0);
+    ui_rect(x - 3, y + 8, 29, 29, 9, BG);   // gap between the tiles
+    ui_rect(x, y + 11, 23, 23, 7, FG);
 }
 
 static void header(const char *title) {
