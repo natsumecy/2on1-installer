@@ -24,3 +24,5 @@ bool ns2_check(const char *dir, Ns2Report *r);
 bool ns2_unzstd(const uint8_t *in, size_t n, uint8_t **out, size_t *on);
 // jet_hud TrueType bytes (malloc'd) from the decompressed font archive.
 bool ns2_font_ttf(const uint8_t *sarc, size_t n, uint8_t **ttf, size_t *tn);
+// File `name` of a SARC archive (no copy), or NULL.
+const uint8_t *ns2_member(const uint8_t *d, size_t n, const char *name, size_t *mn);

@@ -58,7 +58,7 @@ bool ns2_unzstd(const uint8_t *in, size_t n, uint8_t **out, size_t *on) {
     return true;
 }
 
-static const uint8_t *member(const uint8_t *d, size_t n, const char *name, size_t *mn) {
+const uint8_t *ns2_member(const uint8_t *d, size_t n, const char *name, size_t *mn) {
     Sarc s;
     if (n < 4 || memcmp(d, "SARC", 4) || !sarc_open(&s, d, n)) return NULL;
     int i = sarc_find(&s, name);
@@ -73,7 +73,7 @@ static const uint8_t *member(const uint8_t *d, size_t n, const char *name, size_
 
 bool ns2_font_ttf(const uint8_t *sarc, size_t n, uint8_t **ttf, size_t *tn) {
     size_t bn;
-    const uint8_t *b = member(sarc, n, NS2_FONT_MEMBER, &bn);
+    const uint8_t *b = ns2_member(sarc, n, NS2_FONT_MEMBER, &bn);
     if (!b || bn < 12) return false;
     static const uint8_t magic[4] = {0x7f, 0x9a, 0x02, 0x18};
     // Key as one 32-bit word, bytes taken by shifting. (Apple clang 21 -O2 miscompiled the
@@ -164,7 +164,7 @@ bool ns2_check(const char *dir, Ns2Report *r) {
             }
         } else if (f == NS2_LAYOUT) {
             size_t bn;
-            const uint8_t *b = member(d, n, NS2_TEX_MEMBER, &bn);
+            const uint8_t *b = ns2_member(d, n, NS2_TEX_MEMBER, &bn);
             if (!b) { r->state[f] = NS2_BAD; note(r, f, "No textures inside"); }
             else check_items(r, f, b, bn, NS2_TEXTURES, NS2_TEXTURES_N, has_texture);
         } else {

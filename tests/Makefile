@@ -5,8 +5,8 @@ FIX ?=
 
 Z := ../source/third_party/zstd/lib
 # -ffp-contract=off: no fused multiply-add, so float results match numpy (as in the NRO build)
-CC := xcrun clang -O2 -Wall -Wno-unused-function -ffp-contract=off -isysroot $(SDK) -DZSTD_DISABLE_ASM -I$(Z) -I$(Z)/common
-CORE := ../source/core/*.c $(Z)/common/*.c $(Z)/decompress/*.c
+CC := xcrun clang -O2 -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing -isysroot $(SDK) -DZSTD_DISABLE_ASM -I$(Z) -I$(Z)/common
+CORE := ../source/core/*.c ../source/third_party/astc/astc.c $(Z)/common/*.c $(Z)/decompress/*.c
 DEPS := ../source/core/*.c ../source/core/*.h
 
 $(OUT)/host_%: host_%.c $(DEPS)

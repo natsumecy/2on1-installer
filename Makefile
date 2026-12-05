@@ -43,7 +43,7 @@ APP_TITLE	:=	2on1 UI Installer
 APP_AUTHOR	:=	natsumecy
 APP_VERSION	:=	0.1.0
 BUILD		:=	build
-SOURCES		:=	source source/core source/third_party/zstd/lib/common source/third_party/zstd/lib/decompress
+SOURCES		:=	source source/core source/third_party/zstd/lib/common source/third_party/zstd/lib/decompress source/third_party/astc
 DATA		:=	data
 INCLUDES	:=	include source/third_party/zstd/lib
 ROMFS	:=	romfs
@@ -53,7 +53,7 @@ ROMFS	:=	romfs
 #---------------------------------------------------------------------------------
 ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
-CFLAGS	:=	-g -Wall -O2 -ffunction-sections -ffp-contract=off \
+CFLAGS	:=	-g -Wall -O2 -ffunction-sections -ffp-contract=off -fno-strict-aliasing \
 			$(ARCH) $(DEFINES)
 
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DZSTD_DISABLE_ASM
