@@ -1,0 +1,46 @@
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+#include "keys.h"
+
+static int hexval(int c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    c = tolower(c);
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+static bool parse_hex(const char *s, u8 *out, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        int hi = hexval(s[2 * i]), lo = hexval(s[2 * i + 1]);
+        if (hi < 0 || lo < 0) return false;
+        out[i] = (u8)(hi << 4 | lo);
+    }
+    return hexval(s[2 * n]) < 0;           // exactly n bytes
+}
+
+bool keys_from_file(Keys *k, const char *path) {
+    memset(k, 0, sizeof *k);
+    FILE *f = fopen(path, "r");
+    if (!f) return false;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        char *eq = strchr(line, '=');
+        if (!eq) continue;
+        char *name = line, *val = eq + 1;
+        char *e = eq;
+        while (e > name && isspace((unsigned char)e[-1])) e--;
+        *e = 0;
+        while (isspace((unsigned char)*name)) name++;
+        while (isspace((unsigned char)*val)) val++;
+        for (char *p = name; *p; p++) *p = tolower((unsigned char)*p);
+        unsigned gen;
+        if (!strcmp(name, "header_key")) {
+            k->have_header = parse_hex(val, k->header_key, 0x20);
+        } else if (sscanf(name, "key_area_key_system_%2x", &gen) == 1 && gen < 0x20) {
+            if (parse_hex(val, k->key_area_key_system[gen], 0x10)) k->have_kak |= 1u << gen;
+        }
+    }
+    fclose(f);
+    return k->have_header;
+}

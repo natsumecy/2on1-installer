@@ -1,17 +1,18 @@
-// 2on1 installer - probe v3: try several ways of opening each system title's
-// romfs, log every result, and check the files with the first way that works.
+// 2on1 installer - probe v4: decrypt each system title's NCA ourselves and
+// check every file the basic build patches against its stock SHA-1.
 // Read-only for the system: the only file written is the report on the SD card.
 //
-// Findings so far (23.5.0, Atmosphere, 2on1 v284 installed):
-//   v1 fsOpenDataStorageByProgramId: only qlaunch opened, and layeredfs handed
-//      back the installed theme files; others 2002-6605, overlay 2002-6400.
-//   v2 ncm path + fsOpenFileSystemWithId(ContentData): the 081E data archive
-//      opened and was stock (layeredfs bypassed); program NCAs 2002-6000.
+// Why: no public fs API opens a system program's RomFS (probes v1-v3:
+// fsOpenDataStorageByProgramId only works for running qlaunch and returns
+// layeredfs theme files; fsOpenFileSystemWithId fails 2002-6000/6001).
+// Keys: v4 reads Lockpick_RCM's prod.keys; on-console derivation comes next.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <switch.h>
+#include "keys.h"
+#include "nca.h"
 #include "targets.h"
 
 #define DATA_ARCHIVE_MIN 0x0100000000000800ULL
@@ -19,7 +20,6 @@
 #define IS_DATA(t) ((t) >= DATA_ARCHIVE_MIN && (t) <= DATA_ARCHIVE_MAX)
 
 static FILE *g_log;
-static char g_path[FS_MAX_PATH];
 
 static void out(const char *fmt, ...) {
     va_list a;
@@ -28,90 +28,39 @@ static void out(const char *fmt, ...) {
     consoleUpdate(NULL);
 }
 
-static Result nca_path(u64 tid) {
-    NcmContentMetaDatabase db;
-    NcmContentStorage cs;
-    g_path[0] = 0;
-    Result rc = ncmOpenContentMetaDatabase(&db, NcmStorageId_BuiltInSystem);
-    if (R_FAILED(rc)) return rc;
-    rc = ncmOpenContentStorage(&cs, NcmStorageId_BuiltInSystem);
-    if (R_FAILED(rc)) { ncmContentMetaDatabaseClose(&db); return rc; }
+static Result content_id(NcmContentMetaDatabase *db, u64 tid, NcmContentId *cid) {
     NcmContentMetaKey key;
-    NcmContentId cid;
-    rc = ncmContentMetaDatabaseGetLatestContentMetaKey(&db, &key, tid);
-    if (R_SUCCEEDED(rc))
-        rc = ncmContentMetaDatabaseGetContentIdByType(&db, &cid, &key,
-                 IS_DATA(tid) ? NcmContentType_Data : NcmContentType_Program);
-    if (R_SUCCEEDED(rc)) rc = ncmContentStorageGetPath(&cs, g_path, sizeof g_path, &cid);
-    ncmContentStorageClose(&cs);
-    ncmContentMetaDatabaseClose(&db);
-    return rc;
-}
-
-static Result with_fs_type(u64 tid, int type) {
-    if (!g_path[0]) return MAKERESULT(Module_Libnx, LibnxError_NotFound);
-    FsFileSystem fs;
-    Result rc = fsOpenFileSystemWithId(&fs, tid, (FsFileSystemType)type, g_path, FsContentAttributes_All);
+    Result rc = ncmContentMetaDatabaseGetLatestContentMetaKey(db, &key, tid);
     if (R_FAILED(rc)) return rc;
-    if (fsdevMountDevice("sys", fs) < 0) return MAKERESULT(Module_Libnx, LibnxError_OutOfMemory);
-    return 0;
+    return ncmContentMetaDatabaseGetContentIdByType(db, cid, &key,
+               IS_DATA(tid) ? NcmContentType_Data : NcmContentType_Program);
 }
 
-static Result s_rom(u64 tid)     { return with_fs_type(tid, 1); }   // FileSystemProxyType Rom
-static Result s_data(u64 tid)    { return with_fs_type(tid, FsFileSystemType_ContentData); }
-static Result s_package(u64 tid) { return with_fs_type(tid, FsFileSystemType_ApplicationPackage); }
-static Result s_by_data_id(u64 tid) {
-    FsStorage st;
-    Result rc = fsOpenDataStorageByDataId(&st, tid, NcmStorageId_BuiltInSystem);
-    if (R_FAILED(rc)) return rc;
-    return romfsMountFromStorage(st, 0, "sys");
-}
-static Result s_by_program(u64 tid) { return romfsMountDataStorageFromProgram(tid, "sys"); }
-
-typedef struct { const char *name; Result (*open)(u64); bool romfs; } Strategy;
-static const Strategy STRATEGIES[] = {
-    {"nca-rom",     s_rom,        false},
-    {"nca-data",    s_data,       false},
-    {"nca-package", s_package,    false},
-    {"by-data-id",  s_by_data_id, true},
-    {"by-program",  s_by_program, true},
-};
-#define N_STRAT (sizeof(STRATEGIES) / sizeof(STRATEGIES[0]))
-
-static void unmount(const Strategy *s) {
-    if (s->romfs) romfsUnmount("sys"); else fsdevUnmountDevice("sys");
-}
-
-// 0 = match, 1 = differs, -1 = missing
-static int check(const char *path, const char *want, long *size) {
-    char full[256];
-    snprintf(full, sizeof full, "sys:%s", path);
-    FILE *f = fopen(full, "rb");
-    if (!f) return -1;
-    fseek(f, 0, SEEK_END);
-    *size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    u8 *buf = malloc(*size);
-    if (!buf) { fclose(f); return -1; }
-    fread(buf, 1, *size, f);
-    fclose(f);
+static bool sha1_is(const u8 *buf, u64 size, const char *want) {
     u8 h[SHA1_HASH_SIZE];
-    sha1CalculateHash(h, buf, *size);
-    free(buf);
+    sha1CalculateHash(h, buf, size);
     char hex[SHA1_HASH_SIZE * 2 + 1];
     for (int i = 0; i < SHA1_HASH_SIZE; i++) sprintf(hex + i * 2, "%02x", h[i]);
-    return strcmp(hex, want) ? 1 : 0;
+    return !strcmp(hex, want);
 }
 
-int main(int argc, char *argv[]) {
-    consoleInit(NULL);
-    ncmInitialize();
-    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
-    PadState pad;
-    padInitializeDefault(&pad);
-    g_log = fopen("sdmc:/2on1-probe.txt", "w");
+static void probe(void) {
+    static Keys keys;
+    if (!keys_from_file(&keys, "sdmc:/switch/prod.keys")) {
+        out("No usable sdmc:/switch/prod.keys (header_key missing)\n");
+        return;
+    }
+    int nkak = 0;
+    for (int i = 0; i < 0x20; i++) if (keys.have_kak & (1u << i)) nkak++;
+    out("prod.keys: header key ok, %d key area keys\n\n", nkak);
 
-    out("2on1 installer probe v3 - which way opens each system title?\n\n");
+    NcmContentMetaDatabase db;
+    NcmContentStorage cs;
+    Result rc = ncmOpenContentMetaDatabase(&db, NcmStorageId_BuiltInSystem);
+    if (R_FAILED(rc)) { out("ncm db %04d-%04d\n", 2000 + R_MODULE(rc), R_DESCRIPTION(rc)); return; }
+    rc = ncmOpenContentStorage(&cs, NcmStorageId_BuiltInSystem);
+    if (R_FAILED(rc)) { out("ncm storage %04d-%04d\n", 2000 + R_MODULE(rc), R_DESCRIPTION(rc)); ncmContentMetaDatabaseClose(&db); return; }
+
     int ok = 0, diff = 0, missing = 0, unopened = 0;
     u64 done[64];
     int ndone = 0;
@@ -122,31 +71,48 @@ int main(int argc, char *argv[]) {
         if (seen) continue;
         done[ndone++] = tid;
 
-        Result prc = nca_path(tid);
-        out("%016llX ncm %s %s\n", tid, R_SUCCEEDED(prc) ? "ok" : "FAIL", g_path);
-        const Strategy *used = NULL;
-        for (size_t s = 0; s < N_STRAT; s++) {           // try each, close it again
-            Result rc = STRATEGIES[s].open(tid);
-            if (R_SUCCEEDED(rc)) {
-                out("  %-11s ok\n", STRATEGIES[s].name);
-                unmount(&STRATEGIES[s]);
-                if (!used) used = &STRATEGIES[s];
-            } else {
-                out("  %-11s %04d-%04d\n", STRATEGIES[s].name, 2000 + R_MODULE(rc), R_DESCRIPTION(rc));
-            }
+        int nfiles = 0;
+        for (size_t j = i; j < TARGET_COUNT; j++) if (TARGETS[j].tid == tid) nfiles++;
+        NcmContentId cid;
+        Romfs r;
+        const char *stage = "ncm lookup";
+        rc = content_id(&db, tid, &cid);
+        if (R_SUCCEEDED(rc)) rc = romfs_open(&r, &cs, &cid, &keys, &stage);
+        if (R_FAILED(rc)) {
+            out("%016llX FAIL at %s (%04d-%04d)\n", tid, stage, 2000 + R_MODULE(rc), R_DESCRIPTION(rc));
+            unopened += nfiles;
+            continue;
         }
-        if (used && R_FAILED(used->open(tid))) used = NULL;  // reopen the first that worked
+        out("%016llX opened\n", tid);
         for (size_t j = i; j < TARGET_COUNT; j++) {
             if (TARGETS[j].tid != tid) continue;
-            if (!used) { unopened++; continue; }
-            long size = 0;
-            int r = check(TARGETS[j].path, TARGETS[j].sha1, &size);
-            if (r == 0) ok++; else if (r == 1) diff++; else missing++;
-            out("    %s %s %ld\n", r == 0 ? "ok  " : r == 1 ? "DIFF" : "MISS", TARGETS[j].path, size);
+            u8 *buf;
+            u64 size;
+            rc = romfs_read(&r, TARGETS[j].path, &buf, &size);
+            if (R_FAILED(rc)) { missing++; out("    MISS %s\n", TARGETS[j].path); continue; }
+            bool same = sha1_is(buf, size, TARGETS[j].sha1);
+            free(buf);
+            if (same) ok++; else diff++;
+            if (g_log) fprintf(g_log, "    %s %s %llu\n", same ? "ok  " : "DIFF", TARGETS[j].path, (unsigned long long)size);
+            if (!same) printf("    DIFF %s\n", TARGETS[j].path);
         }
-        if (used) { out("  -> checked with %s\n", used->name); unmount(used); }
+        romfs_close(&r);
     }
+    ncmContentStorageClose(&cs);
+    ncmContentMetaDatabaseClose(&db);
     out("\nok %d  diff %d  missing %d  unopened %d  (of %d)\n", ok, diff, missing, unopened, (int)TARGET_COUNT);
+}
+
+int main(int argc, char *argv[]) {
+    consoleInit(NULL);
+    ncmInitialize();
+    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+    PadState pad;
+    padInitializeDefault(&pad);
+    g_log = fopen("sdmc:/2on1-probe.txt", "w");
+
+    out("2on1 installer probe v4 - decrypting system NCAs (prod.keys)\n\n");
+    probe();
     out("Report: sdmc:/2on1-probe.txt\n\nPress + to exit\n");
     if (g_log) fclose(g_log);
 
