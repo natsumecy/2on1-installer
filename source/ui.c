@@ -10,7 +10,8 @@
 static Framebuffer g_fb;
 static u32 *g_px;
 static u32 g_stride;
-static stbtt_fontinfo g_font;
+static stbtt_fontinfo g_font, g_ext;   // standard + Nintendo extension (button icons)
+static bool g_have_ext;
 
 // Glyph cache: rendered coverage bitmaps keyed by (code point, pixel size).
 typedef struct { u32 cp; int size, w, h, xoff, yoff, adv; unsigned char *bmp; } Glyph;
@@ -21,11 +22,13 @@ static Glyph *glyph(u32 cp, int size) {
     Glyph *g = &g_cache[(cp * 31 + size) % NCACHE];
     if (g->bmp && g->cp == cp && g->size == size) return g;
     free(g->bmp);
-    float sc = stbtt_ScaleForMappingEmToPixels(&g_font, size);
-    int idx = stbtt_FindGlyphIndex(&g_font, cp), adv, lsb;
-    stbtt_GetGlyphHMetrics(&g_font, idx, &adv, &lsb);
+    stbtt_fontinfo *f = &g_font;
+    int idx = stbtt_FindGlyphIndex(f, cp), adv, lsb;
+    if (!idx && g_have_ext && (idx = stbtt_FindGlyphIndex(&g_ext, cp))) f = &g_ext;
+    float sc = stbtt_ScaleForMappingEmToPixels(f, size);
+    stbtt_GetGlyphHMetrics(f, idx, &adv, &lsb);
     g->cp = cp; g->size = size; g->adv = (int)lroundf(adv * sc);
-    g->bmp = stbtt_GetGlyphBitmap(&g_font, sc, sc, idx, &g->w, &g->h, &g->xoff, &g->yoff);
+    g->bmp = stbtt_GetGlyphBitmap(f, sc, sc, idx, &g->w, &g->h, &g->xoff, &g->yoff);
     if (!g->bmp) g->bmp = calloc(1, 1), g->w = g->h = 0;
     return g;
 }
@@ -50,6 +53,9 @@ bool ui_init(void) {
     PlFontData font;
     if (R_FAILED(plInitialize(PlServiceType_User)) || R_FAILED(plGetSharedFontByType(&font, PlSharedFontType_Standard))) return false;
     if (!stbtt_InitFont(&g_font, font.address, stbtt_GetFontOffsetForIndex(font.address, 0))) return false;
+    PlFontData ext;
+    g_have_ext = R_SUCCEEDED(plGetSharedFontByType(&ext, PlSharedFontType_NintendoExt)) &&
+                 stbtt_InitFont(&g_ext, ext.address, stbtt_GetFontOffsetForIndex(ext.address, 0));
     return true;
 }
 
