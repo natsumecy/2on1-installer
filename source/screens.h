@@ -9,7 +9,7 @@ typedef enum {
     S_PROGRESS, S_RESTART, S_ERROR                           // S_RESTART / S_ERROR: one-button dialogs
 } Screen;
 
-enum { MAIN_INSTALL, MAIN_RESTORE, MAIN_REMOVE, MAIN_EXIT, MAIN_COUNT };
+enum { MAIN_INSTALL, MAIN_RESTORE, MAIN_REMOVE, MAIN_ABOUT, MAIN_EXIT, MAIN_COUNT };
 enum { STATE_SHOWN_NONE, STATE_SHOWN_BASIC, STATE_SHOWN_OTHER };
 
 typedef struct {
@@ -25,6 +25,7 @@ typedef struct {
     bool fatal;                      // error dialog closes the app
     const char *ptitle, *pwhat;      // progress
     int pdone, ptotal;
+    bool light;                      // the console's light theme
     unsigned frame;                  // animation clock (60 per second)
 } View;
 

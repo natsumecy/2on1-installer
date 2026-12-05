@@ -151,9 +151,12 @@ static bool activate(void) {                     // false = leave the app
         switch (g_v.sel) {
         case MAIN_INSTALL:
             show(S_CONFIRM_INSTALL, "2on1 UI (basic version) will be built from this\nconsole's system files and installed.\n\n%s\nThe console restarts afterwards.",
-                 g_v.state == STATE_NONE ? "No theme files are installed now." : "The 2on1 files installed now are backed up first.");
+                 g_v.state == STATE_NONE ? "No theme files are in the way." :
+                 g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
+                 "The files there now (another 2on1 version, or a theme\nfrom another tool) are backed up first.");
             break;
         case MAIN_RESTORE: refresh_state(); g_v.backup_sel = 0; g_v.screen = S_BACKUPS; break;
+        case MAIN_ABOUT: break;
         case MAIN_REMOVE:
             show(S_CONFIRM_REMOVE, "Every 2on1 file in atmosphere/contents is removed,\nso HOME looks stock again.\n\nThey are backed up first. The console restarts afterwards.");
             break;
@@ -204,7 +207,9 @@ int main(int argc, char *argv[]) {
     padInitializeDefault(&pad);
     hidInitializeTouchScreen();
     if (!ui_nx_init()) { romfsExit(); return 1; }
-    ui_text_background(RGB(28, 28, 28));
+    ColorSetId theme = ColorSetId_Dark;
+    if (R_SUCCEEDED(setsysInitialize())) { setsysGetColorSetId(&theme); setsysExit(); }
+    g_v.light = theme == ColorSetId_Light;
     g_v.backups = (const char (*)[32])g_backups;
     g_v.message = g_message;
     char err[256];

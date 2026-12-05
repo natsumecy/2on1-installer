@@ -47,7 +47,6 @@ int main(int argc, char **argv) {
     void *font = slurp(argv[1]);
     if (!font || !ui_font(font, NULL)) { puts("font?"); return 1; }
     ui_target(px, UI_W);
-    ui_text_background(RGB(28, 28, 28));
     static const char backups[3][32] = {"20261205-031544", "20261205-020207", "20261204-231010"};
     View base = {.screen = S_MAIN, .fw = "23.5.0", .fw_ok = true, .state = STATE_SHOWN_OTHER,
                  .nbackups = 3, .backups = backups, .frame = 70};
@@ -60,6 +59,10 @@ int main(int argc, char **argv) {
         {"6-backups", base},
         {"7-confirm-delete", base},
         {"8-error", base},
+        {"9-about", base},
+        {"L1-main-light", base},
+        {"L2-confirm-light", base},
+        {"L3-progress-light", base},
     };
     shots[1].v.sel = MAIN_RESTORE; shots[1].v.frame = 200;
     shots[2].v.screen = S_CONFIRM_INSTALL; shots[2].v.dsel = 1;
@@ -72,6 +75,10 @@ int main(int argc, char **argv) {
     shots[6].v.screen = S_CONFIRM_DELETE; shots[6].v.backup_sel = 1;
     shots[6].v.message = "The backup from 2026-12-05  02:02:07\nis deleted from the SD card.\nThe files installed now are not changed.";
     shots[7].v.screen = S_ERROR; shots[7].v.message = "Could not read this console's keys.\nRun Lockpick_RCM once, then start this app again.";
+    shots[8].v.sel = MAIN_ABOUT;
+    shots[9].v.light = true;
+    shots[10].v = shots[2].v; shots[10].v.light = true;
+    shots[11].v = shots[3].v; shots[11].v.light = true;
     char path[512];
     for (size_t i = 0; i < sizeof shots / sizeof *shots; i++) {
         screens_draw(&shots[i].v);

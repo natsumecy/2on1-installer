@@ -7,17 +7,23 @@
 #include "screens.h"
 #include "ui.h"
 
-// successor palette (dark), NS1 pixels = successor pixels / 1.5
-#define BG        RGB(28, 28, 28)        // Bg
-#define PLATE     RGB(46, 46, 46)        // BgPlate: the selected row, cards
-#define DIALOG    RGB(52, 52, 54)
-#define LINE      RGB(78, 78, 82)
-#define FG        RGB(242, 242, 242)     // FgMain
-#define SUB       RGB(164, 164, 170)     // FgSub
-#define ACCENT    RGB(32, 204, 255)      // FgAccent
-#define BG_ACCENT RGB(47, 177, 228)      // BgAccent
-#define WARN      RGB(255, 170, 40)
-#define BAD       RGB(255, 96, 82)
+// successor palettes, NS1 pixels = successor pixels / 1.5
+typedef struct { Color bg, plate, dialog, line, fg, sub, accent, bg_accent, warn, bad; float dim; } Pal;
+static const Pal DARK = {RGB(28, 28, 28), RGB(46, 46, 46), RGB(52, 52, 54), RGB(78, 78, 82), RGB(242, 242, 242),
+                         RGB(164, 164, 170), RGB(32, 204, 255), RGB(47, 177, 228), RGB(255, 170, 40), RGB(255, 96, 82), 0.6f};
+static const Pal LIGHT = {RGB(235, 235, 235), RGB(250, 250, 250), RGB(252, 252, 252), RGB(200, 200, 205), RGB(24, 24, 26),
+                          RGB(100, 100, 108), RGB(2, 102, 216), RGB(21, 114, 254), RGB(196, 108, 0), RGB(210, 44, 30), 0.45f};
+static const Pal *P = &DARK;
+#define BG        (P->bg)                // Bg
+#define PLATE     (P->plate)             // BgPlate: the selected row, cards
+#define DIALOG    (P->dialog)
+#define LINE      (P->line)
+#define FG        (P->fg)                // FgMain
+#define SUB       (P->sub)               // FgSub
+#define ACCENT    (P->accent)            // FgAccent
+#define BG_ACCENT (P->bg_accent)         // BgAccent
+#define WARN      (P->warn)
+#define BAD       (P->bad)
 
 #define RING_T 4                         // cursor ring: 6 successor px
 #define LOOP 400                         // frames per turn (the successor's ActiveLoop)
@@ -36,11 +42,12 @@
 #define DLG_W 720
 #define DLG_BTN_H 78
 
-static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install basic version", "Restore a backup", "Remove 2on1", "Exit"};
+static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install basic version", "Restore a backup", "Remove 2on1", "About", "Exit"};
 static const char *MAIN_HELP[MAIN_COUNT] = {
-    "Builds 2on1 UI (basic version) from this\nconsole's own system files and installs it.\n\nThe files installed now are backed up first,\nso you can always go back.",
+    "Builds 2on1 UI (basic version) from this\nconsole's own system files and installs it.\nWorks with both the light and dark themes.\n\nThe files installed now are backed up first,\nso you can always go back.",
     "Puts back the files saved before an install\nor a removal.\n\nBackups live in sdmc:/2on1/backups.\nYou can delete old ones there with \xee\x83\xa2.",
     "Removes every 2on1 file so HOME looks\nstock again.\n\nThe files are backed up first.",
+    "2on1 UI is an independent project. It is not\nrelated to NXThemes Installer or any other\ntheme tool, and is not built on them.\n\nThey change the same system files, so do not\nmix them: remove other themes before installing\n2on1 UI, and remove 2on1 UI before using\nanother theme tool.\n\nLight and dark themes are fully supported.\nMIT licence \xc2\xb7 github.com/natsumecy/2on1-ui",
     "Back to the homebrew menu."};
 
 static float phase(const View *v) { return (v->frame % LOOP) * 360.0f / LOOP; }
@@ -132,7 +139,7 @@ static void main_screen(const View *v, bool focus) {
     ui_vline(RULE_X, HEAD_Y + 18, FOOT_Y - HEAD_Y - 36, 1, LINE);
     ui_text(PANE_X, 152, 30, FG, MAIN_ITEMS[v->sel]);
     paragraph(PANE_X, 200, 22, 34, SUB, MAIN_HELP[v->sel], false);
-    status_rows(v, FOOT_Y - 24 - 3 * 58);
+    if (v->sel != MAIN_ABOUT) status_rows(v, FOOT_Y - 24 - 3 * 58);
     Hint h[] = {{'A', "OK"}, {'+', "Exit"}};
     footer(h, 2, "2on1 UI \xc2\xb7 basic version");
 }
@@ -215,6 +222,8 @@ Screen screens_under(Screen s) {
 }
 
 void screens_draw(const View *v) {
+    P = v->light ? &LIGHT : &DARK;
+    ui_text_background(BG);
     ui_clear(BG);
     switch (v->screen) {
     case S_MAIN: main_screen(v, true); break;
@@ -225,7 +234,7 @@ void screens_draw(const View *v) {
         if (u == S_MAIN) main_screen(v, false);
         else if (u == S_BACKUPS) backups_screen(v, false);
         else header("2on1 UI Installer");
-        ui_dim(0.6f);
+        ui_dim(P->dim);
         dialog(v);
     }
     }
