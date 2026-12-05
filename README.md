@@ -28,6 +28,22 @@ Both system themes, light and dark, are fully supported.
 Everything it keeps on the SD card is in one folder, `sdmc:/2on1/` (backups and an install marker).
 Deleting the last backup after removing 2on1 UI removes that folder too.
 
+## Full version (planned)
+
+The full version also needs four files from **your own** successor console's system titles. They
+are Nintendo's files: this app and this repository never include them. Put them, unchanged (still
+`.zs` compressed, about 2.3 MB), flat in `sdmc:/2on1/ns2/`:
+
+| Title | Program | File (in its RomFS) | Used for |
+| --- | --- | --- | --- |
+| `0400000000001000` | System (HOME) | `Font2/Font.Nin_Ounce_NVN2.bfarc.zs` | clock / battery digits |
+| `0400000000001000` | System (HOME) | `UI/Layout2Archive/Boot.SystemApplet.500.Nin_Ounce_NVN2.blarc.zs` | navigation and game card icons |
+| `0400000000001000` | System (HOME) | `Sound/Resource/Static.SystemApplet.500.bars.zs` | HOME / My Page sounds |
+| `040000000000100C` | Overlay | `Sound/Resource/Static.OverlayApplet.500.bars.zs` | notification / quick settings sounds |
+
+The app checks what it needs inside them (not only their hashes, so other successor versions can
+work) and says which file is missing.
+
 ## Build
 
 - `DEVKITPRO=/opt/devkitpro make` (needs `switch-dev`).
