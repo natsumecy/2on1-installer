@@ -77,6 +77,7 @@ static void progress(void *ctx, int done, int total, const char *what) {
 
 // ---- language: the console's, unless one is chosen here (sdmc:/2on1/settings.txt, only then) ----
 #define SETTINGS "sdmc:/2on1/settings.txt"
+#define SPLASH_MS 1500                   // shortest time the start-up splash is shown
 #define DISCLAIMER_VERSION 1             // raise when the disclaimer changes: it is shown again
 static int g_agreed;                     // disclaimer version the user agreed to (0 = none)
 static const char *const LANG_CODE[LANG_COUNT] = {"en", "zh", "ja"};
@@ -467,9 +468,14 @@ int main(int argc, char *argv[]) {
     g_v.message = g_message;
     load_lang();
     g_v.splash = true;
+    u64 t0 = armGetSystemTick();
     progress(NULL, 0, 0, tr(T_PR_PREPARING));
     char err[512];
-    if (!prepare(err, sizeof err)) { show(S_ERROR, "%s", err); g_v.fatal = true; }
+    bool ok = prepare(err, sizeof err);
+    // The splash stays at least SPLASH_MS even when preparing is quick, with the step line cleared.
+    while (armTicksToNs(armGetSystemTick() - t0) < SPLASH_MS * 1000000ull && appletMainLoop())
+        progress(NULL, 0, 0, "");
+    if (!ok) { show(S_ERROR, "%s", err); g_v.fatal = true; }
     else if (g_agreed < DISCLAIMER_VERSION) { show(S_DISCLAIMER, "%s", tr(T_DISCLAIMER)); g_v.dsel = 1; }
     else start_main();
     bool touching = false;
