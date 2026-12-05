@@ -14,6 +14,9 @@
 #include "screens.h"
 #include "audio.h"
 #include "core/install.h"
+#include "core/ns2.h"
+
+#define NS2_DIR "sdmc:/2on1/ns2"
 
 #define DATA_MIN 0x0100000000000800ULL
 #define DATA_MAX 0x0100000000000FFFULL
@@ -27,6 +30,7 @@ static Romfs g_rom;
 static u64 g_rom_tid;
 static char g_fw[32], g_message[320], g_backups[16][32];
 static View g_v;
+static Ns2Report g_ns2;
 
 static void sha1_fn(void *d, const void *s, size_t n) { sha1CalculateHash(d, s, n); }
 
@@ -141,6 +145,13 @@ static bool prepare(char *err, size_t n) {
         }
     }
     refresh_state();
+    // 2on1 UI Pro is offered only when the user has put the files there (nothing hints at it otherwise)
+    g_v.pro = ns2_folder_exists(NS2_DIR);
+    if (g_v.pro) {
+        progress((void *)"Preparing", 0, 0, "Checking sdmc:/2on1/ns2...");
+        g_v.pro_ok = ns2_check(NS2_DIR, &g_ns2);
+        g_v.ns2 = &g_ns2;
+    }
     return true;
 }
 
@@ -170,7 +181,10 @@ static bool activate(void) {                     // false = leave the app
     char d[40];
     switch (g_v.screen) {
     case S_MAIN:
-        switch (g_v.sel) {
+        switch (screens_main_item(&g_v, g_v.sel)) {
+        case MAIN_PRO:
+            if (g_v.pro_ok) show(S_INFO, "All files for 2on1 UI Pro are in place.\n\nInstalling Pro comes in the next version.");
+            break;
         case MAIN_INSTALL:
             show(S_CONFIRM_INSTALL, "2on1 UI will be built from this console's\nsystem files and installed.\n\n%s\nThe console restarts afterwards.",
                  g_v.state == STATE_NONE ? "No theme files are in the way." :
@@ -202,6 +216,9 @@ static bool activate(void) {                     // false = leave the app
     case S_RESTART:
         if (R_SUCCEEDED(spsmInitialize())) spsmShutdown(true);
         break;
+    case S_INFO:
+        g_v.screen = S_MAIN;
+        break;
     case S_ERROR:
         if (g_v.fatal) return false;
         refresh_state();
@@ -218,6 +235,7 @@ static void back(void) {
     case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE: case S_CONFIRM_DELETE:
         g_v.screen = screens_under(g_v.screen); break;
     case S_ERROR: if (!g_v.fatal) { refresh_state(); g_v.screen = S_MAIN; } break;
+    case S_INFO: g_v.screen = S_MAIN; break;
     default: break;
     }
 }
@@ -258,7 +276,7 @@ int main(int argc, char *argv[]) {
         }
         bool list = g_v.screen == S_MAIN || g_v.screen == S_BACKUPS;
         int *sel = g_v.screen == S_MAIN ? &g_v.sel : &g_v.backup_sel;
-        int n = g_v.screen == S_MAIN ? MAIN_COUNT : g_v.nbackups;
+        int n = g_v.screen == S_MAIN ? screens_main_count(&g_v) : g_v.nbackups;
         bool dialog = g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE;
         if (list && (k & HidNpadButton_AnyDown)) { if (*sel + 1 < n) { (*sel)++; audio_play(SND_NAVI); } else audio_play(SND_LIMIT); }
         if (list && (k & HidNpadButton_AnyUp)) { if (*sel > 0) { (*sel)--; audio_play(SND_NAVI); } else audio_play(SND_LIMIT); }
@@ -279,11 +297,12 @@ int main(int argc, char *argv[]) {
         }
         if (k & HidNpadButton_A) {
             Screen before = g_v.screen;
-            bool about = before == S_MAIN && g_v.sel == MAIN_ABOUT;
+            int item = screens_main_item(&g_v, g_v.sel);
+            bool about = before == S_MAIN && (item == MAIN_ABOUT || (item == MAIN_PRO && !g_v.pro_ok));
             if (!about) audio_play(SND_DECIDE);
             if (!activate()) break;
             bool opened = g_v.screen != before && ((g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE) ||
-                                                   g_v.screen == S_RESTART || g_v.screen == S_ERROR);
+                                                   g_v.screen == S_RESTART || g_v.screen == S_ERROR || g_v.screen == S_INFO);
             if (opened) audio_play(SND_DIALOG);
         }
         g_v.frame++;

@@ -42,9 +42,10 @@ static const Pal *P = &DARK;
 #define DLG_W 720
 #define DLG_BTN_H 78
 
-static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install 2on1 UI", "Restore a backup", "Remove 2on1", "About", "Exit"};
+static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install 2on1 UI", "Install 2on1 UI Pro", "Restore a backup", "Remove 2on1", "About", "Exit"};
 static const char *MAIN_HELP[MAIN_COUNT] = {
     "Builds 2on1 UI from this console's own\nsystem files and installs it.\nWorks with both the light and dark themes.\n\nThe files installed now are backed up first,\nso you can always go back.",
+    "",
     "Puts back the files saved before an install\nor a removal.\n\nBackups live in sdmc:/2on1/backups.\nYou can delete old ones there with \xee\x83\xa2.",
     "Removes every 2on1 file so HOME looks\nstock again.\n\nThe files are backed up first.",
     "2on1 UI is an independent project. It is not\nrelated to NXThemes Installer or any other\ntheme tool, and is not built on them.\n\nThey change the same system files, so do not\nmix them: remove other themes before installing\n2on1 UI, and remove 2on1 UI before using\nanother theme tool.\n\nLight and dark themes are fully supported.\nMIT licence \xc2\xb7 github.com/natsumecy/2on1-ui",
@@ -133,13 +134,39 @@ static void pretty_stamp(const char *s, char *out, size_t n) {   // 20261205-020
     else snprintf(out, n, "%s", s);
 }
 
+int screens_main_count(const View *v) { return MAIN_COUNT - (v->pro ? 0 : 1); }
+int screens_main_item(const View *v, int row) { return !v->pro && row >= MAIN_PRO ? row + 1 : row; }
+
+// The Pro row's panel: the four files and what the check found.
+static void pro_panel(const View *v) {
+    static const char *LABEL[NS2_NFILES] = {"HUD font", "HOME layout", "System sounds", "Overlay sounds"};
+    paragraph(PANE_X, 200, 22, 34, SUB, v->pro_ok ? "All files found in sdmc:/2on1/ns2." :
+              "Files in sdmc:/2on1/ns2:", false);
+    int y = 250;
+    ui_rect(PANE_X, y, PANE_R - PANE_X, NS2_NFILES * 58, 14, PLATE);
+    for (int f = 0; f < NS2_NFILES; f++) {
+        int ry = y + f * 58;
+        if (f) ui_hline(PANE_X + 24, ry, PANE_R - PANE_X - 48, 1, LINE, 0);
+        ui_text(PANE_X + 24, ry + 37, 22, FG, LABEL[f]);
+        Ns2State st = v->ns2 ? v->ns2->state[f] : NS2_ABSENT;
+        char val[120];
+        if (st == NS2_OK) snprintf(val, sizeof val, "OK");
+        else if (st == NS2_INCOMPLETE)   // item names can be non-ASCII: show the count only
+            snprintf(val, sizeof val, "%d %s missing", v->ns2->missing[f], f == NS2_LAYOUT ? "textures" : "sounds");
+        else snprintf(val, sizeof val, "%s", v->ns2 ? v->ns2->detail[f] : "?");
+        ui_text_right(PANE_R - 24, ry + 37, 20, st == NS2_OK ? ACCENT : WARN, val);
+    }
+}
+
 static void main_screen(const View *v, bool focus) {
     header("2on1 UI Installer");
-    for (int i = 0; i < MAIN_COUNT; i++) row(v, i, v->sel == i, focus, MAIN_ITEMS[i], FG);
+    int n = screens_main_count(v), item = screens_main_item(v, v->sel);
+    for (int i = 0; i < n; i++) row(v, i, v->sel == i, focus, MAIN_ITEMS[screens_main_item(v, i)], FG);
     ui_vline(RULE_X, HEAD_Y + 18, FOOT_Y - HEAD_Y - 36, 1, LINE);
-    ui_text(PANE_X, 152, 30, FG, MAIN_ITEMS[v->sel]);
-    paragraph(PANE_X, 200, 22, 34, SUB, MAIN_HELP[v->sel], false);
-    if (v->sel != MAIN_ABOUT) status_rows(v, FOOT_Y - 24 - 3 * 58);
+    ui_text(PANE_X, 152, 30, FG, MAIN_ITEMS[item]);
+    if (item == MAIN_PRO) pro_panel(v);
+    else paragraph(PANE_X, 200, 22, 34, SUB, MAIN_HELP[item], false);
+    if (item != MAIN_ABOUT && item != MAIN_PRO) status_rows(v, FOOT_Y - 24 - 3 * 58);
     Hint h[] = {{'A', "OK"}, {'+', "Exit"}};
     footer(h, 2, "2on1 UI Installer \xc2\xb7 v0.1.0");
 }
@@ -194,7 +221,7 @@ static void dialog(const View *v) {
     } else {
         ui_rect(x + 16, by + 14, DLG_W - 32, DLG_BTN_H - 28, 10, PLATE);
         cursor(v, x + 16, by + 14, DLG_W - 32, DLG_BTN_H - 28, 10);
-        ui_text_center(UI_W / 2, by + 48, 26, ACCENT, v->screen == S_RESTART ? "Restart" : v->fatal ? "Close" : "OK");
+        ui_text_center(UI_W / 2, by + 48, 26, ACCENT, v->screen == S_RESTART ? "Restart" : v->fatal && v->screen == S_ERROR ? "Close" : "OK");
     }
 }
 
@@ -218,7 +245,7 @@ static void progress_screen(const View *v) {
 }
 
 Screen screens_under(Screen s) {
-    return s == S_CONFIRM_RESTORE || s == S_CONFIRM_DELETE ? S_BACKUPS : s == S_RESTART || s == S_ERROR ? S_PROGRESS : S_MAIN;
+    return s == S_CONFIRM_RESTORE || s == S_CONFIRM_DELETE ? S_BACKUPS : s == S_RESTART || s == S_ERROR ? S_PROGRESS : S_MAIN;   // S_INFO: main
 }
 
 void screens_draw(const View *v) {
@@ -242,7 +269,7 @@ void screens_draw(const View *v) {
 
 int screens_hit(const View *v, int x, int y) {
     if (v->screen == S_MAIN || v->screen == S_BACKUPS) {
-        int n = v->screen == S_MAIN ? MAIN_COUNT : (v->nbackups < 7 ? v->nbackups : 7);
+        int n = v->screen == S_MAIN ? screens_main_count(v) : (v->nbackups < 7 ? v->nbackups : 7);
         int first = v->screen == S_BACKUPS && v->backup_sel > 6 ? v->backup_sel - 6 : 0;
         for (int i = 0; i < n; i++)
             if (x >= LIST_X && x < LIST_X + LIST_W && y >= row_y(i) && y < row_y(i) + ROW_H) return first + i;
