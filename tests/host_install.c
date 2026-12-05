@@ -5,6 +5,7 @@
 #include <string.h>
 #include <CommonCrypto/CommonDigest.h>
 #include "../source/core/install.h"
+#include "../source/core/ns2.h"
 
 static void sha1(void *dst, const void *src, size_t n) { CC_SHA1(src, (CC_LONG)n, dst); }
 static const char *g_stock;
@@ -36,6 +37,19 @@ int main(int argc, char **argv) {
     printf("state before: %d\n", install_state(&e, &p));
     bool ok = false;
     if (!strcmp(step, "install")) ok = install_basic(&e, &p, &why);
+    else if (!strcmp(step, "parts")) {          // parts <hex mask> [folder with the successor .zs files]
+        ProSounds snd = {0};
+        uint8_t *raw; size_t rn;
+        char path[512];
+        for (int k = 0; argc > 6 && k < 2; k++) {
+            snprintf(path, sizeof path, "%s/%s", argv[6], NS2_FILE_NAMES[k ? NS2_OVL_SND : NS2_SYS_SND]);
+            if (!slurp(path, &raw, &rn)) { puts("no successor file"); return 2; }
+            if (!ns2_unzstd(raw, rn, k ? (uint8_t **)&snd.ovl : (uint8_t **)&snd.sys, k ? &snd.ovl_n : &snd.sys_n)) return 2;
+            free(raw);
+        }
+        ok = install_parts(&e, &p, (uint32_t)strtoul(argv[5], NULL, 16), argc > 6 ? &snd : NULL, &why);
+        printf("installed parts: %x\n", installed_parts(&e));
+    }
     else if (!strcmp(step, "restore")) ok = restore_backup(&e, &p, argv[5], &why);
     else if (!strcmp(step, "delete")) ok = delete_backup(&e, argv[5], &why);
     else if (!strcmp(step, "uninstall")) { e.stamp = "20261205-000002"; ok = uninstall_all(&e, &p, &why); }

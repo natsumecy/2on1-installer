@@ -31,6 +31,7 @@ static u64 g_rom_tid;
 static char g_fw[32], g_message[320], g_backups[16][32];
 static View g_v;
 static Ns2Report g_ns2;
+static ProSounds g_snd;                          // decompressed when a sound part is installed
 
 static void sha1_fn(void *d, const void *s, size_t n) { sha1CalculateHash(d, s, n); }
 
@@ -92,6 +93,56 @@ static void show(Screen s, const char *fmt, ...) {
     g_v.dsel = 0;                                // dialogs open on Cancel
 }
 
+// The two successor sound archives from sdmc:/2on1/ns2, decompressed (once).
+static bool load_successor_sounds(const char **why) {
+    for (int k = 0; k < 2; k++) {
+        const uint8_t **d = k ? &g_snd.ovl : &g_snd.sys;
+        size_t *n = k ? &g_snd.ovl_n : &g_snd.sys_n;
+        if (*d) continue;
+        char path[256];
+        snprintf(path, sizeof path, NS2_DIR "/%s", NS2_FILE_NAMES[k ? NS2_OVL_SND : NS2_SYS_SND]);
+        FILE *f = fopen(path, "rb");
+        if (!f) { *why = "Cannot read the successor sound files."; return false; }
+        fseek(f, 0, SEEK_END); size_t rn = ftell(f); fseek(f, 0, SEEK_SET);
+        uint8_t *raw = malloc(rn ? rn : 1);
+        bool ok = raw && fread(raw, 1, rn, f) == rn;
+        fclose(f);
+        uint8_t *out = NULL;
+        ok = ok && ns2_unzstd(raw, rn, &out, n);
+        free(raw);
+        if (!ok) { *why = "Cannot read the successor sound files."; return false; }
+        *d = out;
+    }
+    return true;
+}
+
+// The parts screen opens with the parts installed last (all screens the first time).
+static void open_parts(void) {
+    Env e = {"sdmc:"};
+    uint32_t last = g_v.state == STATE_BASIC ? installed_parts(&e) : 0;
+    g_v.parts = last ? last : PARTS_LAYOUT | (g_v.pro_ok ? PARTS_SOUND : 0);
+    if (!g_v.pro_ok) g_v.parts &= ~PARTS_SOUND;
+    g_v.parts &= ~PART_BIT(PART_BASE);           // goes with the screens, not a choice
+    g_v.psel = 0;
+    g_v.screen = S_PARTS;
+}
+
+static int count_bits(uint32_t m) { int n = 0; for (; m; m &= m - 1) n++; return n; }
+
+static void confirm_install(void) {
+    if (!(g_v.parts & (PARTS_LAYOUT | PARTS_SOUND))) { show(S_INFO, "Choose at least one screen."); return; }
+    int k = count_bits(g_v.parts & PARTS_LAYOUT);
+    char what[96];
+    if (k == 12) snprintf(what, sizeof what, "2on1 UI");
+    else if (k) snprintf(what, sizeof what, "%d of the 12 screens of 2on1 UI", k);
+    else snprintf(what, sizeof what, "The successor sounds");
+    show(S_CONFIRM_INSTALL, "%s%s will be built from\nthis console's system files and installed.\n\n%s\nThe console restarts afterwards.",
+         what, k && (g_v.parts & PARTS_SOUND) ? " and the sounds" : "",
+         g_v.state == STATE_NONE ? "No theme files are in the way." :
+         g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
+         "The files there now (another 2on1 version, or a theme\nfrom another tool) are backed up first.");
+}
+
 static void run(Screen what) {
     static const char *titles[] = {"Installing", "Removing 2on1", "Restoring"};
     int k = what == S_CONFIRM_INSTALL ? 0 : what == S_CONFIRM_REMOVE ? 1 : 2;
@@ -101,7 +152,8 @@ static void run(Screen what) {
     const char *why = "";
     char name[32];
     snprintf(name, sizeof name, "%s", g_backups[g_v.backup_sel]);
-    bool ok = k == 0 ? install_basic(&e, &g_pack, &why) : k == 1 ? uninstall_all(&e, &g_pack, &why)
+    if (k == 0 && (g_v.parts & PARTS_SOUND) && !load_successor_sounds(&why)) { show(S_ERROR, "%s", why); return; }
+    bool ok = k == 0 ? install_parts(&e, &g_pack, g_v.parts, &g_snd, &why) : k == 1 ? uninstall_all(&e, &g_pack, &why)
                      : restore_backup(&e, &g_pack, name, &why);
     if (ok) show(S_RESTART, "%s\n\nThe console must restart so HOME loads the new files.%s%s",
                  k == 0 ? "2on1 UI is installed." : k == 1 ? "2on1 has been removed." : "The backup has been restored.",
@@ -181,16 +233,8 @@ static bool activate(void) {                     // false = leave the app
     char d[40];
     switch (g_v.screen) {
     case S_MAIN:
-        switch (screens_main_item(&g_v, g_v.sel)) {
-        case MAIN_PRO:
-            if (g_v.pro_ok) show(S_INFO, "All files for 2on1 UI Pro are in place.\n\nInstalling Pro comes in the next version.");
-            break;
-        case MAIN_INSTALL:
-            show(S_CONFIRM_INSTALL, "2on1 UI will be built from this console's\nsystem files and installed.\n\n%s\nThe console restarts afterwards.",
-                 g_v.state == STATE_NONE ? "No theme files are in the way." :
-                 g_v.state == STATE_BASIC ? "The 2on1 files installed now are backed up first." :
-                 "The files there now (another 2on1 version, or a theme\nfrom another tool) are backed up first.");
-            break;
+        switch (g_v.sel) {
+        case MAIN_INSTALL: open_parts(); break;
         case MAIN_RESTORE: refresh_state(); g_v.backup_sel = 0; g_v.screen = S_BACKUPS; break;
         case MAIN_ABOUT: break;
         case MAIN_REMOVE:
@@ -199,6 +243,12 @@ static bool activate(void) {                     // false = leave the app
         default: return false;
         }
         break;
+    case S_PARTS: {
+        int item = screens_parts_item(&g_v, g_v.psel);
+        if (item == ITEM_INSTALL) confirm_install();
+        else if (item < PART_COUNT) g_v.parts ^= PART_BIT(item);
+        break;
+    }
     case S_BACKUPS:
         if (g_v.nbackups) {
             pretty(g_backups[g_v.backup_sel], d, sizeof d);
@@ -217,7 +267,7 @@ static bool activate(void) {                     // false = leave the app
         if (R_SUCCEEDED(spsmInitialize())) spsmShutdown(true);
         break;
     case S_INFO:
-        g_v.screen = S_MAIN;
+        g_v.screen = S_PARTS;
         break;
     case S_ERROR:
         if (g_v.fatal) return false;
@@ -231,11 +281,11 @@ static bool activate(void) {                     // false = leave the app
 
 static void back(void) {
     switch (g_v.screen) {
-    case S_BACKUPS: g_v.screen = S_MAIN; break;
+    case S_BACKUPS: case S_PARTS: g_v.screen = S_MAIN; break;
     case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE: case S_CONFIRM_DELETE:
         g_v.screen = screens_under(g_v.screen); break;
     case S_ERROR: if (!g_v.fatal) { refresh_state(); g_v.screen = S_MAIN; } break;
-    case S_INFO: g_v.screen = S_MAIN; break;
+    case S_INFO: g_v.screen = S_PARTS; break;
     default: break;
     }
 }
@@ -269,14 +319,15 @@ int main(int argc, char *argv[]) {
                 if (i >= 0) {
                     if (g_v.screen == S_MAIN) g_v.sel = i;
                     else if (g_v.screen == S_BACKUPS) g_v.backup_sel = i;
+                    else if (g_v.screen == S_PARTS) g_v.psel = i;
                     else g_v.dsel = i;
                     k |= HidNpadButton_A;
                 }
             }
         }
-        bool list = g_v.screen == S_MAIN || g_v.screen == S_BACKUPS;
-        int *sel = g_v.screen == S_MAIN ? &g_v.sel : &g_v.backup_sel;
-        int n = g_v.screen == S_MAIN ? screens_main_count(&g_v) : g_v.nbackups;
+        bool list = g_v.screen == S_MAIN || g_v.screen == S_BACKUPS || g_v.screen == S_PARTS;
+        int *sel = g_v.screen == S_MAIN ? &g_v.sel : g_v.screen == S_PARTS ? &g_v.psel : &g_v.backup_sel;
+        int n = g_v.screen == S_MAIN ? MAIN_COUNT : g_v.screen == S_PARTS ? screens_parts_count(&g_v) : g_v.nbackups;
         bool dialog = g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE;
         if (list && (k & HidNpadButton_AnyDown)) { if (*sel + 1 < n) { (*sel)++; audio_play(SND_NAVI); } else audio_play(SND_LIMIT); }
         if (list && (k & HidNpadButton_AnyUp)) { if (*sel > 0) { (*sel)--; audio_play(SND_NAVI); } else audio_play(SND_LIMIT); }
@@ -290,6 +341,12 @@ int main(int argc, char *argv[]) {
             audio_play(SND_DIALOG);
             k &= ~(u64)HidNpadButton_A;
         }
+        if ((k & HidNpadButton_X) && g_v.screen == S_PARTS) {
+            audio_play(SND_DECIDE);
+            confirm_install();
+            audio_play(SND_DIALOG);
+            k &= ~(u64)HidNpadButton_A;
+        }
         if (k & HidNpadButton_B) {
             if (g_v.screen == S_MAIN || (g_v.screen == S_ERROR && g_v.fatal)) break;
             if (g_v.screen != S_RESTART) audio_play(SND_BACK);
@@ -297,9 +354,10 @@ int main(int argc, char *argv[]) {
         }
         if (k & HidNpadButton_A) {
             Screen before = g_v.screen;
-            int item = screens_main_item(&g_v, g_v.sel);
-            bool about = before == S_MAIN && (item == MAIN_ABOUT || (item == MAIN_PRO && !g_v.pro_ok));
-            if (!about) audio_play(SND_DECIDE);
+            bool quiet = (before == S_MAIN && g_v.sel == MAIN_ABOUT) ||
+                         (before == S_PARTS && screens_parts_item(&g_v, g_v.psel) == ITEM_NS2);
+            bool sw = before == S_PARTS && screens_parts_item(&g_v, g_v.psel) < PART_COUNT;
+            if (!quiet) audio_play(sw ? SND_FOCUS : SND_DECIDE);
             if (!activate()) break;
             bool opened = g_v.screen != before && ((g_v.screen >= S_CONFIRM_INSTALL && g_v.screen <= S_CONFIRM_DELETE) ||
                                                    g_v.screen == S_RESTART || g_v.screen == S_ERROR || g_v.screen == S_INFO);

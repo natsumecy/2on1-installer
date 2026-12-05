@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "install.h"
+#include "prosnd.h"
 
 #define PATHMAX 512
 static bool fail(const char **why, const char *w) { *why = w; return false; }
@@ -151,46 +152,108 @@ static void prune_own(const Env *e) {
     rmdir(path);
 }
 
-bool install_basic(const Env *e, const Pack *p, const char **why) {
+// One file to build: a pack target, or a Pro sound file made from a stock file.
+typedef struct { const PackTarget *t; PackTarget src; int snd; } Job;     // snd: -1 pack, -2 qlaunch, -3 myPage, >= 0 overlay #
+#define SND_QLAUNCH "0100000000001000/romfs/sound/qlaunch.bfsar"
+#define SND_MYPAGE "0100000000001013/romfs/sound/myPage.bfsar"
+
+static void add_snd(Job *j, int *n, const char *path, int snd) {
+    memset(&j[*n], 0, sizeof *j);
+    snprintf(j[*n].src.path, sizeof j[*n].src.path, "%s", path);
+    j[*n].src.tid = strtoull(path, NULL, 16);
+    j[*n].snd = snd;
+    (*n)++;
+}
+
+static const char *job_path(const Job *j) { return j->t ? j->t->path : j->src.path; }
+
+static bool build_job(const Env *e, const Job *j, const ProSounds *snd, uint8_t **d, size_t *n, const char **why) {
+    uint8_t *stock; size_t sn;
+    if (!e->read(e->read_ctx, j->t ? j->t : &j->src, &stock, &sn, why)) return false;
+    bool ok;
+    if (j->t) {
+        Buf out = {0};
+        ok = pack_build(j->t, stock, sn, e->sha1, &out, why);
+        *d = out.p; *n = out.n;
+        if (!ok) buf_free(&out);
+    } else if (j->snd == -2) { ok = prosnd_qlaunch(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
+    else if (j->snd == -3) { ok = prosnd_mypage(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
+    else ok = prosnd_overlay(j->snd, stock, sn, snd->ovl, snd->ovl_n, d, n, why);
+    free(stock);
+    return ok;
+}
+
+bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProSounds *snd, const char **why) {
     char staging[PATHMAX], path[PATHMAX], dst[PATHMAX];
+    if (parts & PARTS_LAYOUT) parts |= PART_BIT(PART_BASE);
+    if ((parts & PARTS_SOUND) && (!snd || !snd->sys || !snd->ovl)) return fail(why, "the successor sound files are missing");
+    Job *jobs = calloc(p->count + 2 + prosnd_overlay_count(), sizeof *jobs);
+    int nj = 0;
+    if (!jobs) return fail(why, "out of memory");
+    for (uint32_t i = 0; i < p->count; i++) {
+        int k = part_of(p->t[i].path);
+        if (k < 0 || !(parts & PART_BIT(k))) continue;
+        if ((parts & PART_BIT(PART_SND_USER)) && !strcmp(p->t[i].path, SND_MYPAGE)) continue;   // made below
+        jobs[nj].t = &p->t[i];
+        jobs[nj++].snd = -1;
+    }
+    if (parts & PART_BIT(PART_SND_HOME)) add_snd(jobs, &nj, SND_QLAUNCH, -2);
+    if (parts & PART_BIT(PART_SND_USER)) add_snd(jobs, &nj, SND_MYPAGE, -3);
+    if (parts & PART_BIT(PART_SND_OVERLAY))
+        for (int i = 0; i < prosnd_overlay_count(); i++) {
+            snprintf(path, sizeof path, "010000000000100C/romfs/sound/%s.raw", prosnd_overlay_name(i));
+            add_snd(jobs, &nj, path, i);
+        }
+    if (!nj) { free(jobs); return fail(why, "nothing is chosen"); }
     snprintf(staging, sizeof staging, "%s/2on1/staging", e->root);
     rm_tree(staging);
-    int total = p->count + 3;
-    for (uint32_t i = 0; i < p->count; i++) {
-        const PackTarget *t = &p->t[i];
-        progress(e, i, total, t->path);
-        uint8_t *stock; size_t n;
-        if (!e->read(e->read_ctx, t, &stock, &n, why)) return false;
-        Buf out = {0};
-        bool ok = pack_build(t, stock, n, e->sha1, &out, why);
-        free(stock);
-        snprintf(path, sizeof path, "%s/%s", staging, t->path);
-        ok = ok && (write_all(path, out.p, out.n) || fail(why, "cannot write to the SD card"));
-        buf_free(&out);
-        if (!ok) { rm_tree(staging); return false; }
+    int total = nj + 3;
+    for (int i = 0; i < nj; i++) {
+        progress(e, i, total, job_path(&jobs[i]));
+        uint8_t *d = NULL; size_t n = 0;
+        bool ok = build_job(e, &jobs[i], snd, &d, &n, why);
+        snprintf(path, sizeof path, "%s/%s", staging, job_path(&jobs[i]));
+        ok = ok && (write_all(path, d, n) || fail(why, "cannot write to the SD card"));
+        free(d);
+        if (!ok) { rm_tree(staging); free(jobs); return false; }
     }
-    progress(e, p->count, total, "backing up current files");
+    progress(e, nj, total, "backing up current files");
     int saved;
-    if (!backup(e, p, e->stamp, &saved)) return fail(why, "backup failed: nothing was changed");
-    progress(e, p->count + 1, total, "installing");
-    if (!remove_managed(e, p)) return fail(why, "cannot remove old files (restore the backup)");
-    for (uint32_t i = 0; i < p->count; i++) {
-        snprintf(path, sizeof path, "%s/%s", staging, p->t[i].path);
-        contents(e, p->t[i].path, dst);
+    if (!backup(e, p, e->stamp, &saved)) { rm_tree(staging); free(jobs); return fail(why, "backup failed: nothing was changed"); }
+    progress(e, nj + 1, total, "installing");
+    if (!remove_managed(e, p)) { free(jobs); return fail(why, "cannot remove old files (restore the backup)"); }
+    for (int i = 0; i < nj; i++) {
+        snprintf(path, sizeof path, "%s/%s", staging, job_path(&jobs[i]));
+        contents(e, job_path(&jobs[i]), dst);
         mkparents(dst);
-        if (rename(path, dst) != 0) return fail(why, "cannot move new files in (restore the backup)");
-        flag_of(e, p->t[i].path, dst);
-        if (!exists(dst) && !write_all(dst, "", 0)) return fail(why, "cannot write fsmitm.flag");
+        if (rename(path, dst) != 0) { free(jobs); return fail(why, "cannot move new files in (restore the backup)"); }
+        flag_of(e, job_path(&jobs[i]), dst);
+        if (!exists(dst) && !write_all(dst, "", 0)) { free(jobs); return fail(why, "cannot write fsmitm.flag"); }
     }
+    free(jobs);
     tidy_flags(e, p);
     prune_dirs(e, p);
     rm_tree(staging);
     marker(e, path);
     char info[96];
-    int l = snprintf(info, sizeof info, "basic\nbackup %s\n", e->stamp);
+    int l = snprintf(info, sizeof info, "basic\nparts %x\nbackup %s\n", (unsigned)parts, e->stamp);
     write_all(path, info, l);
     progress(e, total, total, "done");
     return true;
+}
+
+bool install_basic(const Env *e, const Pack *p, const char **why) { return install_parts(e, p, PARTS_LAYOUT, NULL, why); }
+
+uint32_t installed_parts(const Env *e) {
+    char path[PATHMAX];
+    uint8_t *d; size_t n;
+    marker(e, path);
+    if (!read_all(path, &d, &n)) return 0;
+    char t[128];
+    snprintf(t, sizeof t, "%.*s", (int)(n < 127 ? n : 127), (const char *)d);
+    free(d);
+    const char *s = strstr(t, "\nparts ");
+    return s ? (uint32_t)strtoul(s + 7, NULL, 16) : PARTS_LAYOUT | PART_BIT(PART_BASE);
 }
 
 bool uninstall_all(const Env *e, const Pack *p, const char **why) {

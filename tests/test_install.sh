@@ -24,3 +24,19 @@ echo "empty folders left:"; find $R/atmosphere/contents -type d -empty
 $B $PACK $STOCK $R delete 20261205-000001
 $B $PACK $STOCK $R delete 20261205-000002
 [ -e $R/2on1 ] && { echo "2on1 folder still there:"; find $R/2on1; } || echo "2on1 folder gone"
+# ---- parts (optional 6th/7th args: successor .zs folder, Pro sound reference outputs) ----
+[ -z "$6" ] && exit 0
+NS2=$6 REF=$7
+rm -rf $R; mkdir -p $R/atmosphere/contents
+$B $PACK $STOCK $R parts 6        # HOME + lock screen only (palette comes with them)
+( cd $R/atmosphere/contents && find . -type f | sort | sed 's#^\./##' ) > $5/have
+( cd $BASIC && find . -type f | sort | sed 's#^\./##' | grep -E '^010000000000081E/|^0100000000001000/(fsmitm|romfs/lyt/)' | grep -v 'lyt/Set.szs' ) > $5/want
+diff $5/want $5/have && echo "parts 6: HOME + lock screen + palette only"
+$B $PACK $STOCK $R parts e000 $NS2  # sounds only
+( cd $R/atmosphere/contents && find . -type f -name '*.bfsar' -o -name '*.raw' | wc -l | tr -d ' ' ) | read N; echo "sound files: $N"
+for f in $REF/*; do b=$(basename $f); p=$(find $R/atmosphere/contents -name $b); cmp -s $f $p || echo "DIFF $b"; done; echo "sounds = PC build"
+[ ! -e $R/atmosphere/contents/010000000000081E ] && echo "no palette without layout parts"
+$B $PACK $STOCK $R parts fffe $NS2  # everything
+cmp -s $REF/myPage.bfsar $R/atmosphere/contents/0100000000001013/romfs/sound/myPage.bfsar && echo "myPage = Pro version"
+( cd $BASIC && for f in $(find . -type f ! -name myPage.bfsar); do cmp -s $f $R/atmosphere/contents/$f || echo "DIFF $f"; done ); echo "layouts = basic build"
+$B $PACK $STOCK $R parts 0 2>&1 | grep -q "nothing is chosen" && echo "empty choice refused"

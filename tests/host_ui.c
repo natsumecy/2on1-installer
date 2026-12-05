@@ -63,22 +63,30 @@ int main(int argc, char **argv) {
         {"L1-main-light", base},
         {"L2-confirm-light", base},
         {"L3-progress-light", base},
-        {"P1-pro-ok", base},
-        {"P2-pro-incomplete", base},
-        {"P3-pro-info", base},
-        {"P4-pro-light", base},
+        {"P1-parts", base},
+        {"P2-parts-pro", base},
+        {"P3-parts-ns2-bad", base},
+        {"P4-parts-install", base},
+        {"P5-parts-confirm", base},
+        {"P6-parts-light", base},
     };
     static Ns2Report ok, bad;
     for (int f = 0; f < NS2_NFILES; f++) ok.state[f] = NS2_OK;
     bad = ok;
     bad.state[NS2_LAYOUT] = NS2_ABSENT; snprintf(bad.detail[NS2_LAYOUT], 96, "Not found");
     bad.state[NS2_OVL_SND] = NS2_INCOMPLETE; bad.missing[NS2_OVL_SND] = 12;
-    for (int i = 12; i < 16; i++) { shots[i].v.pro = true; shots[i].v.pro_ok = true; shots[i].v.ns2 = &ok; shots[i].v.sel = 1; }
-    shots[13].v.pro_ok = false; shots[13].v.ns2 = &bad;
-    shots[14].v.screen = S_INFO;
-    shots[14].v.message = "All files for 2on1 UI Pro are in place.\n\nInstalling Pro comes in the next version.";
-    shots[15].v.light = true;
-    shots[1].v.sel = 1;   // rows: Pro hidden shots[1].v.frame = 200;
+    for (int i = 12; i < 18; i++) {
+        shots[i].v.screen = S_PARTS; shots[i].v.parts = PARTS_LAYOUT & ~PART_BIT(PART_ALBUM) & ~PART_BIT(PART_KEYBOARD);
+        shots[i].v.psel = 1; shots[i].v.frame = 120;
+    }
+    shots[13].v.pro = shots[13].v.pro_ok = true; shots[13].v.ns2 = &ok; shots[13].v.psel = 13;
+    shots[13].v.parts |= PART_BIT(PART_SND_HOME) | PART_BIT(PART_SND_OVERLAY);
+    shots[14].v.pro = true; shots[14].v.ns2 = &bad; shots[14].v.psel = 12;
+    shots[15].v.psel = 12;
+    shots[16].v.screen = S_CONFIRM_INSTALL; shots[16].v.dsel = 1; shots[16].v.psel = 12;
+    shots[16].v.message = "10 of the 12 screens of 2on1 UI will be built from\nthis console's system files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
+    shots[17].v.light = true; shots[17].v.pro = shots[17].v.pro_ok = true; shots[17].v.ns2 = &ok; shots[17].v.psel = 14;
+    shots[1].v.sel = MAIN_RESTORE; shots[1].v.frame = 200;
     shots[2].v.screen = S_CONFIRM_INSTALL; shots[2].v.dsel = 1;
     shots[2].v.message = "2on1 UI will be built from this console's\nsystem files and installed.\n\nThe 2on1 files installed now are backed up first.\nThe console restarts afterwards.";
     shots[3].v.screen = S_PROGRESS; shots[3].v.ptitle = "Installing"; shots[3].v.pwhat = "0100000000001000/romfs/lyt/Set.szs";
@@ -89,7 +97,7 @@ int main(int argc, char **argv) {
     shots[6].v.screen = S_CONFIRM_DELETE; shots[6].v.backup_sel = 1;
     shots[6].v.message = "The backup from 2026-12-05  02:02:07\nis deleted from the SD card.\nThe files installed now are not changed.";
     shots[7].v.screen = S_ERROR; shots[7].v.message = "Could not read this console's keys.\nRun Lockpick_RCM once, then start this app again.";
-    shots[8].v.sel = 3;
+    shots[8].v.sel = MAIN_ABOUT;
     shots[9].v.light = true;
     shots[10].v = shots[2].v; shots[10].v.light = true;
     shots[11].v = shots[3].v; shots[11].v.light = true;

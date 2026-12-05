@@ -42,10 +42,9 @@ static const Pal *P = &DARK;
 #define DLG_W 720
 #define DLG_BTN_H 78
 
-static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install 2on1 UI", "Install 2on1 UI Pro", "Restore a backup", "Remove 2on1", "About", "Exit"};
+static const char *MAIN_ITEMS[MAIN_COUNT] = {"Install 2on1 UI", "Restore a backup", "Remove 2on1", "About", "Exit"};
 static const char *MAIN_HELP[MAIN_COUNT] = {
-    "Builds 2on1 UI from this console's own\nsystem files and installs it.\nWorks with both the light and dark themes.\n\nThe files installed now are backed up first,\nso you can always go back.",
-    "",
+    "Builds 2on1 UI from this console's own\nsystem files and installs it. Choose the\nscreens you want; the rest stay stock.\nWorks with both the light and dark themes.\n\nThe files installed now are backed up first,\nso you can always go back.",
     "Puts back the files saved before an install\nor a removal.\n\nBackups live in sdmc:/2on1/backups.\nYou can delete old ones there with \xee\x83\xa2.",
     "Removes every 2on1 file so HOME looks\nstock again.\n\nThe files are backed up first.",
     "2on1 UI is an independent project. It is not\nrelated to NXThemes Installer or any other\ntheme tool, and is not built on them.\n\nThey change the same system files, so do not\nmix them: remove other themes before installing\n2on1 UI, and remove 2on1 UI before using\nanother theme tool.\n\nLight and dark themes are fully supported.\nMIT licence \xc2\xb7 github.com/natsumecy/2on1-ui",
@@ -134,39 +133,132 @@ static void pretty_stamp(const char *s, char *out, size_t n) {   // 20261205-020
     else snprintf(out, n, "%s", s);
 }
 
-int screens_main_count(const View *v) { return MAIN_COUNT - (v->pro ? 0 : 1); }
-int screens_main_item(const View *v, int row) { return !v->pro && row >= MAIN_PRO ? row + 1 : row; }
+// ---- parts screen ----
+#define PL_W 600                         // its list is wider: labels plus switches
+#define PRULE_X 676
+#define PPANE_X 716
 
-// The Pro row's panel: the four files and what the check found.
-static void pro_panel(const View *v) {
+static const char *PART_NAME[PART_COUNT] = {
+    "System palette", "HOME Menu", "Lock screen", "System Settings", "User page", "Quick settings",
+    "Notifications", "Power menu and overlays", "Controllers", "Album", "Keyboard",
+    "User select and PIN", "Other system screens", "HOME sounds", "User page sounds", "Overlay sounds"};
+static const char *PART_HELP[PART_COUNT] = {
+    "",
+    "The HOME Menu: software, the navigation\nbuttons, All Software, news, the options\nmenu, virtual game cards and HOME's other\nsmall screens (gifts, data transfer, ...).",
+    "The lock screen: clock, battery and news.",
+    "System Settings.",
+    "Your user page: friends, profile and the\nuser settings.",
+    "The quick settings menu (hold HOME).",
+    "The notification pop-ups.",
+    "The power menu (hold POWER) and the\noverlay's other screens.",
+    "The controller screens (grip and order,\nfind controllers, ...).",
+    "The Album and the screenshot editor.",
+    "The on-screen keyboards.",
+    "Choosing a user, and the parental controls\nPIN entry.",
+    "amiibo settings, data management, error\nscreens, network connection, first-time\nsetup and Mii Maker.",
+    "HOME's sounds, made from your own\nsuccessor files and matched to the\nloudness of the console's sounds.",
+    "The user page's sounds, made from your\nown successor files.",
+    "Notification and quick settings sounds,\nmade from your own successor files."};
+
+int screens_parts_count(const View *v) { return 12 + (v->pro ? (v->pro_ok ? 3 : 1) : 0) + 1; }
+int screens_parts_item(const View *v, int row) {
+    if (row < 12) return PART_HOME + row;
+    row -= 12;
+    if (v->pro) {
+        if (!v->pro_ok) { if (row == 0) return ITEM_NS2; row--; }
+        else if (row < 3) return PART_SND_HOME + row;
+        else row -= 3;
+    }
+    return ITEM_INSTALL;
+}
+
+static int parts_first(const View *v) { return v->psel > 6 ? v->psel - 6 : 0; }
+
+// successor toggle switch: accent track with the knob right when on, grey track when off
+static void toggle(int x, int y, bool on) {
+    ui_rect(x, y, 52, 30, 15, on ? BG_ACCENT : LINE);
+    ui_circle(x + (on ? 37 : 15), y + 15, 11, RGB(255, 255, 255));
+}
+
+// The four successor files and what the check found (Pro files present but not usable).
+static void ns2_table(const View *v, int x, int y, int r) {
     static const char *LABEL[NS2_NFILES] = {"HUD font", "HOME layout", "System sounds", "Overlay sounds"};
-    paragraph(PANE_X, 200, 22, 34, SUB, v->pro_ok ? "All files found in sdmc:/2on1/ns2." :
-              "Files in sdmc:/2on1/ns2:", false);
-    int y = 250;
-    ui_rect(PANE_X, y, PANE_R - PANE_X, NS2_NFILES * 58, 14, PLATE);
+    ui_rect(x, y, r - x, NS2_NFILES * 58, 14, PLATE);
     for (int f = 0; f < NS2_NFILES; f++) {
         int ry = y + f * 58;
-        if (f) ui_hline(PANE_X + 24, ry, PANE_R - PANE_X - 48, 1, LINE, 0);
-        ui_text(PANE_X + 24, ry + 37, 22, FG, LABEL[f]);
+        if (f) ui_hline(x + 24, ry, r - x - 48, 1, LINE, 0);
+        ui_text(x + 24, ry + 37, 22, FG, LABEL[f]);
         Ns2State st = v->ns2 ? v->ns2->state[f] : NS2_ABSENT;
         char val[120];
         if (st == NS2_OK) snprintf(val, sizeof val, "OK");
         else if (st == NS2_INCOMPLETE)   // item names can be non-ASCII: show the count only
             snprintf(val, sizeof val, "%d %s missing", v->ns2->missing[f], f == NS2_LAYOUT ? "textures" : "sounds");
         else snprintf(val, sizeof val, "%s", v->ns2 ? v->ns2->detail[f] : "?");
-        ui_text_right(PANE_R - 24, ry + 37, 20, st == NS2_OK ? ACCENT : WARN, val);
+        ui_text_right(r - 24, ry + 37, 20, st == NS2_OK ? ACCENT : WARN, val);
     }
+}
+
+static int chosen_layouts(const View *v) { int n = 0; for (int k = PART_HOME; k <= PART_OTHER; k++) n += !!(v->parts & PART_BIT(k)); return n; }
+
+static void parts_screen(const View *v, bool focus) {
+    header("Choose What to Install");
+    int n = screens_parts_count(v), first = parts_first(v);
+    for (int i = first; i < n && i < first + 7; i++) {
+        int item = screens_parts_item(v, i), y = row_y(i - first);
+        bool sel = v->psel == i;
+        if (sel) {
+            ui_rect(LIST_X, y, PL_W, ROW_H, 10, PLATE);
+            if (focus) cursor(v, LIST_X, y, PL_W, ROW_H, 10);
+        }
+        if (item == ITEM_INSTALL) { ui_text_center(LIST_X + PL_W / 2, y + 41, 24, ACCENT, "Install"); continue; }
+        if (item == ITEM_NS2) { ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : SUB, "Successor files"); continue; }
+        ui_text(LIST_X + 30, y + 41, 24, sel ? ACCENT : FG, PART_NAME[item]);
+        int tx = LIST_X + PL_W - 30 - 52;
+        if (item >= PART_SND_HOME) {                       // Pro tag
+            int w = ui_text_width(16, "Pro") + 20;
+            ui_rect(tx - 16 - w, y + 18, w, 28, 14, LINE);
+            ui_text(tx - 16 - w + 10, y + 38, 16, FG, "Pro");
+        }
+        toggle(tx, y + 17, v->parts & PART_BIT(item));
+    }
+    if (n > 7) {                                           // scroll bar: more rows above / below
+        int top = row_y(0), h = row_y(6) + ROW_H - top, th = h * 7 / n;
+        ui_rect(LIST_X + PL_W + 12, top, 4, h, 2, LINE);
+        ui_rect(LIST_X + PL_W + 12, top + (h - th) * first / (n - 7), 4, th, 2, SUB);
+    }
+    ui_vline(PRULE_X, HEAD_Y + 18, FOOT_Y - HEAD_Y - 36, 1, LINE);
+    int item = screens_parts_item(v, v->psel);
+    char t[200];
+    if (item == ITEM_INSTALL) {
+        int k = chosen_layouts(v), snd = !!(v->parts & PARTS_SOUND);
+        ui_text(PPANE_X, 152, 30, FG, "Install");
+        char what[64];
+        if (k == 12) snprintf(what, sizeof what, "Every screen%s", snd ? " and the sounds" : "");
+        else if (k) snprintf(what, sizeof what, "%d of 12 screens%s", k, snd ? " and the sounds" : "");
+        else snprintf(what, sizeof what, "Sounds only");
+        if (!k && !snd) snprintf(t, sizeof t, "Nothing is chosen yet.");
+        else snprintf(t, sizeof t, "%s.\n\nScreens not chosen stay (or go back to)\nstock. The files installed now are backed\nup first.", what);
+        paragraph(PPANE_X, 200, 22, 34, SUB, t, false);
+    } else if (item == ITEM_NS2) {
+        ui_text(PPANE_X, 152, 30, FG, "Successor files");
+        paragraph(PPANE_X, 200, 22, 34, SUB, "Files in sdmc:/2on1/ns2:", false);
+        ns2_table(v, PPANE_X, 250, PANE_R);
+    } else {
+        ui_text(PPANE_X, 152, 30, FG, PART_NAME[item]);
+        paragraph(PPANE_X, 200, 22, 34, SUB, PART_HELP[item], false);
+    }
+    if (item == ITEM_INSTALL) { Hint h[] = {{'A', "Install"}, {'B', "Back"}}; footer(h, 2, NULL); }
+    else { Hint h[] = {{'X', "Install"}, {'A', "Choose"}, {'B', "Back"}}; footer(h, 3, NULL); }
 }
 
 static void main_screen(const View *v, bool focus) {
     header("2on1 UI Installer");
-    int n = screens_main_count(v), item = screens_main_item(v, v->sel);
-    for (int i = 0; i < n; i++) row(v, i, v->sel == i, focus, MAIN_ITEMS[screens_main_item(v, i)], FG);
+    int item = v->sel;
+    for (int i = 0; i < MAIN_COUNT; i++) row(v, i, v->sel == i, focus, MAIN_ITEMS[i], FG);
     ui_vline(RULE_X, HEAD_Y + 18, FOOT_Y - HEAD_Y - 36, 1, LINE);
     ui_text(PANE_X, 152, 30, FG, MAIN_ITEMS[item]);
-    if (item == MAIN_PRO) pro_panel(v);
-    else paragraph(PANE_X, 200, 22, 34, SUB, MAIN_HELP[item], false);
-    if (item != MAIN_ABOUT && item != MAIN_PRO) status_rows(v, FOOT_Y - 24 - 3 * 58);
+    paragraph(PANE_X, 200, 22, 34, SUB, MAIN_HELP[item], false);
+    if (item != MAIN_ABOUT) status_rows(v, FOOT_Y - 24 - 3 * 58);
     Hint h[] = {{'A', "OK"}, {'+', "Exit"}};
     footer(h, 2, "2on1 UI Installer \xc2\xb7 v0.1.0");
 }
@@ -245,7 +337,8 @@ static void progress_screen(const View *v) {
 }
 
 Screen screens_under(Screen s) {
-    return s == S_CONFIRM_RESTORE || s == S_CONFIRM_DELETE ? S_BACKUPS : s == S_RESTART || s == S_ERROR ? S_PROGRESS : S_MAIN;   // S_INFO: main
+    return s == S_CONFIRM_RESTORE || s == S_CONFIRM_DELETE ? S_BACKUPS : s == S_CONFIRM_INSTALL || s == S_INFO ? S_PARTS :
+           s == S_RESTART || s == S_ERROR ? S_PROGRESS : S_MAIN;
 }
 
 void screens_draw(const View *v) {
@@ -255,11 +348,13 @@ void screens_draw(const View *v) {
     switch (v->screen) {
     case S_MAIN: main_screen(v, true); break;
     case S_BACKUPS: backups_screen(v, true); break;
+    case S_PARTS: parts_screen(v, true); break;
     case S_PROGRESS: progress_screen(v); break;
     default: {                                                // dialogs
         Screen u = screens_under(v->screen);
         if (u == S_MAIN) main_screen(v, false);
         else if (u == S_BACKUPS) backups_screen(v, false);
+        else if (u == S_PARTS) parts_screen(v, false);
         else header("2on1 UI Installer");
         ui_dim(P->dim);
         dialog(v);
@@ -268,11 +363,12 @@ void screens_draw(const View *v) {
 }
 
 int screens_hit(const View *v, int x, int y) {
-    if (v->screen == S_MAIN || v->screen == S_BACKUPS) {
-        int n = v->screen == S_MAIN ? screens_main_count(v) : (v->nbackups < 7 ? v->nbackups : 7);
-        int first = v->screen == S_BACKUPS && v->backup_sel > 6 ? v->backup_sel - 6 : 0;
-        for (int i = 0; i < n; i++)
-            if (x >= LIST_X && x < LIST_X + LIST_W && y >= row_y(i) && y < row_y(i) + ROW_H) return first + i;
+    if (v->screen == S_MAIN || v->screen == S_BACKUPS || v->screen == S_PARTS) {
+        int first = v->screen == S_BACKUPS && v->backup_sel > 6 ? v->backup_sel - 6 : v->screen == S_PARTS ? parts_first(v) : 0;
+        int total = v->screen == S_MAIN ? MAIN_COUNT : v->screen == S_BACKUPS ? v->nbackups : screens_parts_count(v);
+        int w = v->screen == S_PARTS ? PL_W : LIST_W;
+        for (int i = 0; i < 7 && first + i < total; i++)
+            if (x >= LIST_X && x < LIST_X + w && y >= row_y(i) && y < row_y(i) + ROW_H) return first + i;
         return -1;
     }
     if (v->screen == S_PROGRESS) return -1;

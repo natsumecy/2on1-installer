@@ -25,6 +25,11 @@ Both system themes, light and dark, are fully supported.
    `tools/mkpack.py` from a PC build) to the stock files, checking every input and output SHA-1.
 3. Backs up the files at the 2on1 paths, then installs the new ones into `atmosphere/contents`.
 
+You choose which screens to install (HOME Menu, lock screen, System Settings, user page, quick
+settings, notifications, power menu, controllers, Album, keyboard, user select, other system
+screens). Each screen's files carry all of 2on1's style changes for that screen, so styles are not
+chosen one by one. Screens not chosen stay (or go back to) stock.
+
 Everything it keeps on the SD card is in one folder, `sdmc:/2on1/` (backups and an install marker).
 Deleting the last backup after removing 2on1 UI removes that folder too.
 

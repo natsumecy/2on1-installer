@@ -3,19 +3,22 @@
 #pragma once
 #include <stdbool.h>
 #include "core/ns2.h"
+#include "core/parts.h"
 
 typedef enum {
-    S_MAIN, S_BACKUPS,                                       // list screens
+    S_MAIN, S_BACKUPS, S_PARTS,                              // list screens
     S_CONFIRM_INSTALL, S_CONFIRM_REMOVE, S_CONFIRM_RESTORE, S_CONFIRM_DELETE,   // two-button dialogs
     S_PROGRESS, S_RESTART, S_ERROR, S_INFO                   // one-button dialogs (S_INFO: a note)
 } Screen;
 
-enum { MAIN_INSTALL, MAIN_PRO, MAIN_RESTORE, MAIN_REMOVE, MAIN_ABOUT, MAIN_EXIT, MAIN_COUNT };
+enum { MAIN_INSTALL, MAIN_RESTORE, MAIN_REMOVE, MAIN_ABOUT, MAIN_EXIT, MAIN_COUNT };
+// rows of the parts screen besides the parts themselves
+enum { ITEM_NS2 = 100, ITEM_INSTALL = 101 };
 enum { STATE_SHOWN_NONE, STATE_SHOWN_BASIC, STATE_SHOWN_OTHER };
 
 typedef struct {
     Screen screen;
-    int sel;                         // main menu row (screens_main_item maps it to MAIN_*)
+    int sel;                         // main menu item
     int backup_sel, nbackups;
     const char (*backups)[32];       // "YYYYMMDD-HHMMSS", newest first
     int dsel;                        // dialog button: 0 = cancel (left), 1 = confirm (right)
@@ -26,8 +29,10 @@ typedef struct {
     bool fatal;                      // error dialog closes the app
     const char *ptitle, *pwhat;      // progress
     int pdone, ptotal;
-    bool pro;                        // sdmc:/2on1/ns2 exists: the Pro row is shown (only then)
-    bool pro_ok;                     // and every file passed the check
+    uint32_t parts;                  // parts screen: chosen parts (PART_BIT)
+    int psel;                        // parts screen row (screens_parts_item maps it)
+    bool pro;                        // sdmc:/2on1/ns2 exists: Pro rows are shown (only then)
+    bool pro_ok;                     // and every file passed the check (else one status row)
     const Ns2Report *ns2;
     bool light;                      // the console's light theme
     unsigned frame;                  // animation clock (60 per second)
@@ -36,8 +41,8 @@ typedef struct {
 void screens_draw(const View *v);
 // Touch: index of the list item or dialog button under (x, y), or -1.
 int screens_hit(const View *v, int x, int y);
-// Main menu rows (the Pro row only when v->pro) and the item of a row.
-int screens_main_count(const View *v);
-int screens_main_item(const View *v, int row);
+// Parts screen rows: the layout parts, the Pro parts (or a status row) when v->pro, Install.
+int screens_parts_count(const View *v);
+int screens_parts_item(const View *v, int row);   // PART_* or ITEM_*
 // Screen a dialog sits on.
 Screen screens_under(Screen s);

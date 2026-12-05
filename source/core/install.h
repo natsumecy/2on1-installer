@@ -1,5 +1,6 @@
 #pragma once
 #include "pack.h"
+#include "parts.h"
 
 // Install / uninstall / restore on an SD card root ("sdmc:" on the console, a folder in tests).
 typedef bool (*StockReader)(void *ctx, const PackTarget *t, uint8_t **data, size_t *n, const char **why);
@@ -17,9 +18,18 @@ enum { STATE_NONE = 0, STATE_BASIC = 1, STATE_OTHER = 2 };
 // STATE_BASIC: installed by this app; STATE_OTHER: 2on1 (or other) files present at our paths.
 int install_state(const Env *e, const Pack *p);
 
-// Build everything into <root>/2on1/staging first (nothing changes if a build fails), back up
-// every managed file to <root>/2on1/backups/<stamp>/, remove them, move the new files in.
+// The user's successor sound archives (decompressed BARS) for the PART_SND_* parts.
+typedef struct { const uint8_t *sys, *ovl; size_t sys_n, ovl_n; } ProSounds;
+
+// Build the chosen parts (PART_BIT mask; PART_BASE goes with any layout part) into
+// <root>/2on1/staging first (nothing changes if a build fails), back up every managed file to
+// <root>/2on1/backups/<stamp>/, remove them all (parts not chosen go back to stock), move the new
+// files in. snd may be NULL when no sound part is chosen.
+bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProSounds *snd, const char **why);
+// Every layout part.
 bool install_basic(const Env *e, const Pack *p, const char **why);
+// Parts recorded by the last install of this app (PARTS_LAYOUT for older installs), 0 if none.
+uint32_t installed_parts(const Env *e);
 // Back up, then remove every managed file (back to the stock look).
 bool uninstall_all(const Env *e, const Pack *p, const char **why);
 // Remove managed files, then copy back the files of backup <name>.
