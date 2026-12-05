@@ -2,6 +2,10 @@
 
 ![2on1 UI](docs/cover.png)
 
+> Unofficial fan project, not affiliated with Nintendo. Use at your own risk.
+> **Tested on firmware 23.5.0 only**: the app checks every system file before it builds anything and
+> shows "(untested)" next to other versions.
+
 Homebrew app (NRO) that builds [2on1 UI](https://github.com/natsumecy/2on1-ui) on the console, from
 the console's own system files, and installs it. It can also restore or delete backups and remove
 2on1 UI. The interface follows the successor's System Settings style and the
@@ -34,20 +38,26 @@ settings, notifications, power menu, controllers, Album, keyboard, user select, 
 screens). Each screen's files carry all of 2on1's style changes for that screen, so styles are not
 chosen one by one. Screens not chosen stay (or go back to) stock.
 
-With your own successor files in `sdmc:/2on1/ns2/` (2on1 UI Pro), more rows appear: the successor's
-sounds, its icons with their press animations, and the clock and battery digits in its HUD font
-(drawn on the console from your files, on the screens you chose). The data pack carries none of
-those pictures, glyphs or sounds.
-
 Everything it keeps on the SD card is in one folder, `sdmc:/2on1/` (backups and an install marker).
 Deleting the last backup after removing 2on1 UI removes that folder too.
+
+## Install
+
+1. A Switch running Atmosphère (firmware 23.5.0).
+2. Copy `2on1-installer.nro` from the [latest release](https://github.com/natsumecy/2on1-installer/releases)
+   to `sdmc:/switch/` and open it from the Homebrew Menu.
+3. Choose **Install 2on1 UI**, pick the screens, install, and restart when asked.
+
+To go back, use **Remove 2on1** (or restore a backup) and restart. The app speaks English, 简体中文
+and 日本語 (the console's language, or press − to choose).
 
 ## Build
 
 - `DEVKITPRO=/opt/devkitpro make` (needs `switch-dev`).
 - The data pack is not in this repository (it is derived from console files); build it with
-  `python3 tools/mkpack.py <2on1-ui> <stock romfs> <basic build> romfs/basic.pack --full <full build>`
-  (the full build gives the Pro icon changes; the pixels drawn from successor files are blanked).
+  `python3 tools/mkpack.py <2on1-ui> <stock romfs> <basic build> romfs/basic.pack --full <full build>`. Its deltas
+  carry only bytes not found in the stock files, and textures derived from stock ones are recipes
+  run on the console, so the pack (and the NRO that embeds it) holds no Nintendo content.
 - Host tests: `make -C tests` targets (`host_pipeline`, `host_pack`, `host_tex`, `host_install`),
   `tests/test_install.sh`, `tests/pilimg_check.py` and `tests/ns2art_check.py` (C against Pillow /
   2on1-ui); UI previews: `build-host/host_ui <font.ttf> <out dir>`.
@@ -56,8 +66,8 @@ Pillow's resampling (`source/core/pilimg.c`) is re-implemented from Pillow 13's 
 licence); the ASTC decoder in `source/third_party/astc` is from texture2ddecoder (MIT). Portions of
 this software are copyright © 2026 The FreeType Project (www.freetype.org), all rights reserved:
 FreeType 2.14.3 under the FreeType License (`source/third_party/freetype/FTL.TXT`), the same
-version Pillow uses, so the HUD digits match a PC build (`tests/ns2hud_check.py`).
+version Pillow uses, so the output matches a PC build.
 
 This repository contains no Nintendo content: code, file paths and SHA-1 hashes only. Text is drawn
 with [stb_truetype](https://github.com/nothings/stb) (public domain) from the console's own font.
-MIT licence. Author: natsumecy. Cover / icon: `tools/make_cover.py` (Archivo, SIL OFL).
+MIT licence. Author: natsumecy. Cover: `tools/make_cover.py` (Archivo, SIL OFL); icon: `tools/icon.py`.
