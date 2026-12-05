@@ -127,6 +127,30 @@ static void tidy_flags(const Env *e, const Pack *p) {
     }
 }
 
+// Remove folders left empty under atmosphere/contents/<title>/ (rmdir fails on non-empty ones,
+// so other mods' files and folders are never touched).
+static void prune_dirs(const Env *e, const Pack *p) {
+    char path[PATHMAX], top[PATHMAX];
+    for (uint32_t i = 0; i < p->nmanaged; i++) {
+        contents(e, p->managed[i], path);
+        snprintf(top, sizeof top, "%s/atmosphere/contents/%.16s", e->root, p->managed[i]);
+        char *s;
+        while ((s = strrchr(path, '/')) && (size_t)(s - path) >= strlen(top)) {
+            *s = 0;
+            if (rmdir(path) != 0) break;
+        }
+    }
+}
+
+// Remove <root>/2on1/backups and <root>/2on1 when nothing is left in them.
+static void prune_own(const Env *e) {
+    char path[PATHMAX];
+    snprintf(path, sizeof path, "%s/2on1/backups", e->root);
+    rmdir(path);
+    snprintf(path, sizeof path, "%s/2on1", e->root);
+    rmdir(path);
+}
+
 bool install_basic(const Env *e, const Pack *p, const char **why) {
     char staging[PATHMAX], path[PATHMAX], dst[PATHMAX];
     snprintf(staging, sizeof staging, "%s/2on1/staging", e->root);
@@ -159,6 +183,7 @@ bool install_basic(const Env *e, const Pack *p, const char **why) {
         if (!exists(dst) && !write_all(dst, "", 0)) return fail(why, "cannot write fsmitm.flag");
     }
     tidy_flags(e, p);
+    prune_dirs(e, p);
     rm_tree(staging);
     marker(e, path);
     char info[96];
@@ -177,8 +202,10 @@ bool uninstall_all(const Env *e, const Pack *p, const char **why) {
     progress(e, 1, 3, "removing");
     if (!remove_managed(e, p)) return fail(why, "cannot remove files");
     tidy_flags(e, p);
+    prune_dirs(e, p);
     marker(e, path);
     remove(path);
+    prune_own(e);
     progress(e, 3, 3, "done");
     return true;
 }
@@ -199,9 +226,21 @@ bool restore_backup(const Env *e, const Pack *p, const char *name, const char **
         if (exists(src) && !exists(dst) && !copy_file(src, dst)) return fail(why, "copy failed");
     }
     tidy_flags(e, p);
+    prune_dirs(e, p);
     marker(e, path);
     remove(path);
     progress(e, 2, 2, "done");
+    return true;
+}
+
+bool delete_backup(const Env *e, const char *name, const char **why) {
+    char path[PATHMAX];
+    if (!name[0] || strchr(name, '/') || name[0] == '.') return fail(why, "bad backup name");
+    snprintf(path, sizeof path, "%s/2on1/backups/%s", e->root, name);
+    if (!exists(path)) return fail(why, "backup not found");
+    rm_tree(path);
+    if (exists(path)) return fail(why, "cannot delete the backup");
+    prune_own(e);
     return true;
 }
 

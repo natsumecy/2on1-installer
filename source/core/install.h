@@ -24,5 +24,7 @@ bool install_basic(const Env *e, const Pack *p, const char **why);
 bool uninstall_all(const Env *e, const Pack *p, const char **why);
 // Remove managed files, then copy back the files of backup <name>.
 bool restore_backup(const Env *e, const Pack *p, const char *name, const char **why);
+// Delete backup <name>; <root>/2on1 itself goes when nothing is left in it.
+bool delete_backup(const Env *e, const char *name, const char **why);
 // Backup folder names, newest first. Returns the count (at most max).
 int list_backups(const Env *e, char names[][32], int max);

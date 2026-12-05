@@ -37,6 +37,7 @@ int main(int argc, char **argv) {
     bool ok = false;
     if (!strcmp(step, "install")) ok = install_basic(&e, &p, &why);
     else if (!strcmp(step, "restore")) ok = restore_backup(&e, &p, argv[5], &why);
+    else if (!strcmp(step, "delete")) ok = delete_backup(&e, argv[5], &why);
     else if (!strcmp(step, "uninstall")) { e.stamp = "20261205-000002"; ok = uninstall_all(&e, &p, &why); }
     printf("%s %s %s\nstate after: %d\n", step, ok ? "ok" : "FAILED", ok ? "" : why, install_state(&e, &p));
     return !ok;

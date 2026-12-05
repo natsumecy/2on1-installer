@@ -22,7 +22,7 @@
 #define DATA_MIN 0x0100000000000800ULL
 #define DATA_MAX 0x0100000000000FFFULL
 
-typedef enum { S_MAIN, S_CONFIRM_INSTALL, S_CONFIRM_REMOVE, S_BACKUPS, S_CONFIRM_RESTORE, S_RESTART, S_ERROR } Screen;
+typedef enum { S_MAIN, S_CONFIRM_INSTALL, S_CONFIRM_REMOVE, S_BACKUPS, S_CONFIRM_RESTORE, S_CONFIRM_DELETE, S_RESTART, S_ERROR } Screen;
 
 static Keys g_keys;
 static Pack g_pack;
@@ -109,7 +109,9 @@ static void draw(void) {
     case S_CONFIRM_INSTALL:
     case S_CONFIRM_REMOVE:
     case S_CONFIRM_RESTORE:
-        header(g_screen == S_CONFIRM_INSTALL ? "Install basic version" : g_screen == S_CONFIRM_REMOVE ? "Remove 2on1" : "Restore a backup", NULL);
+    case S_CONFIRM_DELETE:
+        header(g_screen == S_CONFIRM_INSTALL ? "Install basic version" : g_screen == S_CONFIRM_REMOVE ? "Remove 2on1" :
+               g_screen == S_CONFIRM_DELETE ? "Delete a backup" : "Restore a backup", NULL);
         paragraph(80, 230, 28, TEXT, g_message);
         button(0, g_sel, 470, "Continue");
         button(1, g_sel, 560, "Back");
@@ -122,7 +124,7 @@ static void draw(void) {
             int k = g_backup_sel < 5 ? i : g_backup_sel - 4 + i;
             button(k, g_backup_sel, 200 + i * 90, g_backups[k]);
         }
-        hints("\xee\x83\xa0 Restore      \xee\x83\xa1 Back");
+        hints(g_nbackups ? "\xee\x83\xa0 Restore      \xee\x83\xa2 Delete      \xee\x83\xa1 Back" : "\xee\x83\xa1 Back");
         break;
     case S_RESTART:
         header("Done", NULL);
@@ -248,8 +250,13 @@ int main(int argc, char *argv[]) {
         if ((k & HidNpadButton_Plus) && g_screen != S_RESTART) break;
         if (k & HidNpadButton_B) {
             if (g_screen == S_MAIN) break;
-            if (g_screen != S_RESTART && !fatal) { g_screen = g_screen == S_CONFIRM_RESTORE ? S_BACKUPS : S_MAIN; g_sel = 0; dirty = true; }
+            if (g_screen != S_RESTART && !fatal) { g_screen = (g_screen == S_CONFIRM_RESTORE || g_screen == S_CONFIRM_DELETE) ? S_BACKUPS : S_MAIN; g_sel = 0; dirty = true; }
             else if (fatal) break;
+        }
+        if ((k & HidNpadButton_X) && g_screen == S_BACKUPS && g_nbackups) {
+            snprintf(g_message, sizeof g_message, "Backup %s is deleted from the SD card.\nThe files now installed are not changed.", g_backups[g_backup_sel]);
+            g_screen = S_CONFIRM_DELETE; g_sel = 1; dirty = true;
+            k &= ~(u64)HidNpadButton_A;
         }
         if (k & HidNpadButton_A) {
             dirty = true;
@@ -264,6 +271,19 @@ int main(int argc, char *argv[]) {
                     snprintf(g_message, sizeof g_message, "Every 2on1 file in atmosphere/contents is removed\n(they are backed up first), so HOME looks stock.\nThe console restarts afterwards.");
                     g_screen = S_CONFIRM_REMOVE; g_sel = 1;
                 } else goto out;
+                break;
+            case S_CONFIRM_DELETE:
+                if (g_sel == 0) {
+                    Env e = {"sdmc:"};
+                    const char *why = NULL;
+                    if (!delete_backup(&e, g_backups[g_backup_sel], &why)) {
+                        snprintf(g_message, sizeof g_message, "Could not delete the backup:\n%s", why);
+                        g_screen = S_ERROR; break;
+                    }
+                    refresh_state();
+                    if (g_backup_sel >= g_nbackups) g_backup_sel = g_nbackups ? g_nbackups - 1 : 0;
+                }
+                g_screen = S_BACKUPS; g_sel = 0;
                 break;
             case S_CONFIRM_INSTALL: case S_CONFIRM_REMOVE: case S_CONFIRM_RESTORE:
                 if (g_sel == 0) run(g_screen == S_CONFIRM_INSTALL ? 0 : g_screen == S_CONFIRM_REMOVE ? 1 : 2);
