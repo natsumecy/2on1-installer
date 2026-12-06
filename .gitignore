@@ -7,4 +7,5 @@ build/
 *.lst
 build-host/
 romfs/basic.pack
+romfs/basic-*.pack
 __pycache__/

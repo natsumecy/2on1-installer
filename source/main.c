@@ -251,6 +251,32 @@ static void confirm_install(void) {
          tr(g_v.state == STATE_NONE ? T_CF_NONE : g_v.state == STATE_BASIC ? T_CF_BASIC : T_CF_OTHER), tr(T_CF_RESTARTS));
 }
 
+// After the stock check stopped an install: how many system files differ from the data pack, and
+// the first few by name ("1000 Entrance.szs"), so a new system version can be reported.
+static int stock_mismatches(char *list, size_t cap) {
+    size_t o = 0;
+    int cnt = 0;
+    list[0] = 0;
+    for (uint32_t i = 0; i < g_pack.count; i++) {
+        const PackTarget *t = &g_pack.t[i];
+        uint8_t *d = NULL, h[20];
+        size_t n = 0;
+        const char *why = "";
+        progress((void *)tr(T_PR_INSTALLING), (int)i, (int)g_pack.count, tr(T_PR_PREPARING));
+        bool same = read_stock(NULL, t, &d, &n, &why);
+        if (same) { sha1_fn(h, d, n); same = !memcmp(h, t->stock_sha1, 20); }
+        free(d);
+        if (same) continue;
+        if (cnt++ < 4) {
+            const char *base = strrchr(t->path, '/');
+            o += snprintf(list + o, o < cap ? cap - o : 0, "%s%.4s %s", cnt > 1 ? "\n" : "",
+                          t->path + 12, base ? base + 1 : t->path);
+        }
+    }
+    if (cnt > 4 && o < cap) snprintf(list + o, cap - o, "\n\xe2\x80\xa6");
+    return cnt;
+}
+
 static void run(Screen what) {
     const char *titles[] = {tr(T_PR_INSTALLING), tr(T_PR_REMOVING), tr(T_PR_RESTORING)};
     int k = what == S_CONFIRM_INSTALL ? 0 : what == S_CONFIRM_REMOVE ? 1 : 2;
@@ -273,6 +299,11 @@ static void run(Screen what) {
     char bk[160] = "";
     if (k != 2) snprintf(bk, sizeof bk, tr(T_DONE_BACKUP), st);
     if (ok) show(S_RESTART, "%s\n%s%s", tr(k == 0 ? T_DONE_INSTALL : k == 1 ? T_DONE_REMOVE : T_DONE_RESTORE), tr(T_DONE_RESTART), bk);
+    else if (k == 0 && !strcmp(why, "stock file differs (firmware?)")) {
+        char list[200];
+        int cnt = stock_mismatches(list, sizeof list);
+        show(S_ERROR, tr(T_ERR_STOCK), g_fw, cnt, list);
+    }
     else show(S_ERROR, "%s", tr_msg(why));
 }
 
@@ -292,8 +323,13 @@ static bool prepare(char *err, size_t n) {
     u32 v = hosversionGet();
     snprintf(g_fw, sizeof g_fw, "%u.%u.%u", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v));
     g_v.fw = g_fw;
-    g_v.fw_ok = HOSVER_MAJOR(v) == 23 && HOSVER_MINOR(v) == 5;
-    FILE *f = fopen("romfs:/basic.pack", "rb");
+    // The data pack made for this system version (romfs:/basic-<version>.pack), else the default
+    // one (romfs:/basic.pack, made for 23.5.0). Each pack checks every system file it reads.
+    char pack[48];
+    snprintf(pack, sizeof pack, "romfs:/basic-%s.pack", g_fw);
+    FILE *f = fopen(pack, "rb");
+    g_v.fw_ok = f || (HOSVER_MAJOR(v) == 23 && HOSVER_MINOR(v) == 5);
+    if (!f) f = fopen("romfs:/basic.pack", "rb");
     if (!f) { snprintf(err, n, "%s", tr(T_ERR_NO_PACK)); return false; }
     fseek(f, 0, SEEK_END); size_t pn = ftell(f); fseek(f, 0, SEEK_SET);
     g_pack_data = malloc(pn);
@@ -313,7 +349,7 @@ static bool prepare(char *err, size_t n) {
     }
     refresh_state();
     // 2on1 UI Pro is offered only when the user has put the files there (nothing hints at it otherwise)
-    g_v.pro = ns2_folder_exists(NS2_DIR);
+    g_v.pro = ns2_folder_exists(NS2_DIR) && g_pack.npro > 0;    // and only if this pack can make it
     if (g_v.pro) {
         progress((void *)tr(T_PR_PREPARING), 0, 0, tr(T_PR_NS2));
         g_v.pro_ok = ns2_check(NS2_DIR, &g_ns2);

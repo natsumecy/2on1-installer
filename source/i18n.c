@@ -98,6 +98,7 @@ static const char *const EN[T_COUNT] = {
     [T_ERR_FONT] = "Cannot read the Switch 2 font file.", [T_ERR_NO_PACK] = "The data pack is missing from this app.",
     [T_ERR_BAD_PACK] = "The data pack is damaged.", [T_ERR_STORAGE] = "Cannot open the system storage.",
     [T_ERR_KEYS] = "Could not read this console's keys. Run Lockpick_RCM once, then start this app again.",
+    [T_ERR_STOCK] = "This console's system files (version %s) differ from the data pack in %d file(s):\n%s\n\nThis system version is not supported yet. Nothing was changed.",
     [T_LANG_TITLE] = "Language", [T_LANG_AUTO] = "Same as the console (%s)",
     [T_DISCLAIMER] = "Welcome to 2on1 UI!\n\n"
                      "This is a fan project, made just for fun. It isn\'t made or supported by Nintendo.\n\n"
@@ -197,6 +198,7 @@ static const char *const ZH[T_COUNT] = {
     [T_ERR_FONT] = "无法读取 Switch 2 字体文件。", [T_ERR_NO_PACK] = "本软件缺少数据包。",
     [T_ERR_BAD_PACK] = "数据包已损坏。", [T_ERR_STORAGE] = "无法打开系统存储空间。",
     [T_ERR_KEYS] = "无法读取这台主机的密钥。请先运行一次 Lockpick_RCM，再重新打开本软件。",
+    [T_ERR_STOCK] = "这台主机的系统文件（版本 %s）有 %d 个与数据包不一致：\n%s\n\n暂不支持这个系统版本。没有做任何改动。",
     [T_LANG_TITLE] = "语言", [T_LANG_AUTO] = "跟随主机（%s）",
     [T_DISCLAIMER] = "欢迎使用 2on1 UI！\n\n"
                      "这是一个爱好者出于兴趣做的项目，并非任天堂出品，也没有任天堂的支持。\n\n"
@@ -296,6 +298,7 @@ static const char *const JA[T_COUNT] = {
     [T_ERR_FONT] = "Switch 2 のフォントファイルを読み込めません。", [T_ERR_NO_PACK] = "このソフトにデータパックがありません。",
     [T_ERR_BAD_PACK] = "データパックが壊れています。", [T_ERR_STORAGE] = "システムの保存領域を開けません。",
     [T_ERR_KEYS] = "この本体の鍵を読み込めませんでした。Lockpick_RCM を一度実行してから、このソフトを開き直してください。",
+    [T_ERR_STOCK] = "この本体のシステムファイル（バージョン %s）のうち %d 個がデータパックと一致しません：\n%s\n\nこのシステムバージョンにはまだ対応していません。何も変更していません。",
     [T_LANG_TITLE] = "言語", [T_LANG_AUTO] = "本体の設定に合わせる（%s）",
     [T_DISCLAIMER] = "2on1 UI へようこそ！\n\n"
                      "ファンが趣味で作っているプロジェクトで、任天堂の製品ではなく、サポートも受けていません。\n\n"
