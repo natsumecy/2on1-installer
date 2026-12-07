@@ -515,7 +515,11 @@ static bool slots(Sar *s, const ProSndMap *map, int nmap, Slots *t, const char *
                 free(seen); *why = "sound archive: unexpected wave layout"; return false;
             }
     }
-    for (int k = 0; k < nmap; k++) if (!seen[k]) { free(seen); *why = "sound archive: a sound is missing (other firmware?)"; return false; }
+    for (int k = 0; k < nmap; k++) {
+        bool optional = false;                     // sounds.OPTIONAL: some firmware versions lack them
+        for (int q = 0; q < PROSND_OPTIONAL_N; q++) optional |= !strcmp(map[k].ns1, PROSND_OPTIONAL[q]);
+        if (!seen[k] && !optional) { free(seen); *why = "sound archive: a sound is missing (other firmware?)"; return false; }
+    }
     free(seen);
     return !r->bad;
 }
@@ -645,18 +649,26 @@ static bool mute_startup(uint8_t *out, const uint8_t *d, size_t n) {
 
 bool prosnd_mypage(const uint8_t *stock, size_t n, const uint8_t *sys_bars, size_t bn, uint8_t **out, const char **why) {
     R bars = {sys_bars, bn, false};
-    Slots t;
     uint8_t *d = malloc(n);
     *why = NULL;
     if (!d) { *why = "out of memory"; return false; }
     memcpy(d, stock, n);
-    bool ok = mute_startup(d, stock, n) && slots_new(stock, n, &t);
-    if (ok) {
-        for (int i = 0; i < PROSND_MYPAGE_N && ok; i++) ok = slot_set(&t, (uint32_t)PROSND_MYPAGE[i].wave, PROSND_MYPAGE[i].ns2);
-        ok = ok && replace_waves(d, stock, n, &t, &bars, why);
-        slots_free(&t);
+    if (!mute_startup(d, stock, n) || !by_name(d, stock, n, PROSND_MYPAGE, PROSND_MYPAGE_N, &bars, why)) {
+        free(d);
+        if (!*why) *why = "user page sound archive not readable";
+        return false;
     }
-    if (!ok) { free(d); if (!*why) *why = "user page sound archive not readable"; return false; }
+    *out = d;
+    return true;
+}
+
+bool prosnd_netconnect(const uint8_t *stock, size_t n, const uint8_t *sys_bars, size_t bn, uint8_t **out, const char **why) {
+    R bars = {sys_bars, bn, false};
+    uint8_t *d = malloc(n);
+    *why = NULL;
+    if (!d) { *why = "out of memory"; return false; }
+    memcpy(d, stock, n);
+    if (!by_name(d, stock, n, PROSND_NETCONNECT, PROSND_NETCONNECT_N, &bars, why)) { free(d); return false; }
     *out = d;
     return true;
 }

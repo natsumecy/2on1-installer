@@ -139,10 +139,12 @@ static void move_merge(const char *src, const char *dst) {
     free(names);
     rmdir(src);
 }
+static int g_moved;                      // 0, or the note to show on the main menu (T_MOVED / T_MOVED_PART)
 static void migrate_old_folder(void) {
     if (!is_dir("sdmc:/2on1")) return;
     mkdir("sdmc:/switch", 0777);
     move_merge("sdmc:/2on1", DATA);
+    g_moved = is_dir("sdmc:/2on1") ? T_MOVED_PART : T_MOVED;
 }
 
 // Only what differs from the defaults is written; nothing to write, no file (and no empty folder).
@@ -428,6 +430,7 @@ static void start_main(void) {
     g_v.screen = S_MAIN;
     load_sounds();
     audio_play(SND_STARTUP);
+    if (g_moved) { show(S_ABOUT, "%s", tr(g_moved)); g_moved = 0; }   // once, over the main menu
 }
 
 // What A (or a tap) does on the current screen.

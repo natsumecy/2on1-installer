@@ -48,6 +48,7 @@ typedef enum {
     T_LANG_TITLE, T_LANG_AUTO,
     // first-run disclaimer
     T_DISCLAIMER, T_BTN_AGREE, T_BTN_QUIT,
+    T_MOVED, T_MOVED_PART,                   // the old sdmc:/2on1 folder was moved (main.c)
     T_COUNT
 } TextId;
 

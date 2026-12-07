@@ -1,5 +1,5 @@
 // usage: host_prosnd <stock romfs root> <folder with the successor .zs files> <out dir>
-// Writes qlaunch.bfsar, myPage.bfsar and the overlay <name>.raw files as 2on1 UI Pro makes them.
+// Writes qlaunch.bfsar, myPage.bfsar, netConnect.bfsar and the overlay <name>.raw files as 2on1 UI Pro makes them.
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -42,6 +42,10 @@ int main(int argc, char **argv) {
     st = slurp(p, &n);
     if (!prosnd_mypage(st, n, sys, sn, &out, &why)) { printf("myPage: %s\n", why); return 1; }
     put(argv[3], "myPage.bfsar", out, n); free(out); free(st);
+    snprintf(p, sizeof p, "%s/0100000000001006/romfs/sound/netConnect.bfsar", argv[1]);
+    st = slurp(p, &n);
+    if (!prosnd_netconnect(st, n, sys, sn, &out, &why)) { printf("netConnect: %s\n", why); return 1; }
+    put(argv[3], "netConnect.bfsar", out, n); free(out); free(st);
     for (int i = 0; i < prosnd_overlay_count(); i++) {
         size_t rn;
         snprintf(p, sizeof p, "%s/010000000000100C/romfs/sound/%s.raw", argv[1], prosnd_overlay_name(i));

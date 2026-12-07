@@ -47,7 +47,7 @@ static const char *const EN[T_COUNT] = {
     [T_PH_KEYBOARD] = "The on-screen keyboards.",
     [T_PH_USERSEL] = "Choosing a user, and the parental controls PIN entry.",
     [T_PH_OTHER] = "amiibo settings, data management, error screens, network connection, first-time setup and Mii Maker.",
-    [T_PH_SND_HOME] = "HOME's sounds, made from your own Switch 2 files and matched to the loudness of the console's sounds.",
+    [T_PH_SND_HOME] = "The sounds of HOME and the Wi-Fi settings screen, made from your own Switch 2 files and matched to the loudness of the console's sounds.",
     [T_PH_SND_USER] = "The user page's sounds, made from your own Switch 2 files.",
     [T_PH_SND_OVERLAY] = "Notification and quick settings sounds, made from your own Switch 2 files.",
     [T_PH_ICONS] = "The Switch 2's navigation icons with their press animations, the online service mark, game card and screen header icons, drawn from your own Switch 2 files.\n\nThey go on the screens chosen above.",
@@ -105,6 +105,8 @@ static const char *const EN[T_COUNT] = {
                      "Everything goes on the SD card and no system file is touched. A backup is made before every install, so you can always go back. Still, you use it at your own risk.\n\n"
                      "No Nintendo files are included: the Switch 2 parts are made from files on your own consoles.",
     [T_BTN_AGREE] = "Agree and start", [T_BTN_QUIT] = "Quit",
+    [T_MOVED] = "2on1's folder has moved.\n\nIt was at sdmc:/2on1 and is now at sdmc:/switch/2on1, together with your backups and settings, to keep the root of the SD card tidy. Nothing else changed.",
+    [T_MOVED_PART] = "2on1's folder has moved to sdmc:/switch/2on1.\n\nSome items in the old folder, sdmc:/2on1, have the same name as items already in the new one, so they were left where they were. Nothing was overwritten. You can check them and delete the old folder.",
 };
 
 static const char *const ZH[T_COUNT] = {
@@ -147,7 +149,7 @@ static const char *const ZH[T_COUNT] = {
     [T_PH_KEYBOARD] = "屏幕键盘。",
     [T_PH_USERSEL] = "选择用户，以及家长控制的密码输入。",
     [T_PH_OTHER] = "amiibo 设置、数据管理、错误画面、网络连接、初始设置和 Mii 制作。",
-    [T_PH_SND_HOME] = "HOME 的音效，用你自己的 Switch 2 文件制作，并按主机原有音效的响度校准。",
+    [T_PH_SND_HOME] = "HOME 和 Wi-Fi 设置界面的音效，用你自己的 Switch 2 文件制作，并按主机原有音效的响度校准。",
     [T_PH_SND_USER] = "用户页面的音效，用你自己的 Switch 2 文件制作。",
     [T_PH_SND_OVERLAY] = "通知和快捷设置的音效，用你自己的 Switch 2 文件制作。",
     [T_PH_ICONS] = "Switch 2 的导航图标及其按下动画、在线服务标志、游戏卡和画面标题图标，用你自己的 Switch 2 文件绘制。\n\n用在上面选中的界面上。",
@@ -205,6 +207,8 @@ static const char *const ZH[T_COUNT] = {
                      "所有文件都放在 SD 卡上，不碰任何系统文件；每次安装前都会先备份，随时可以恢复。不过，使用风险还是需要你自己承担。\n\n"
                      "软件里没有任何任天堂的文件，Switch 2 的部分只用你自己主机里的文件生成。",
     [T_BTN_AGREE] = "同意并开始", [T_BTN_QUIT] = "退出",
+    [T_MOVED] = "2on1 的文件夹搬家了。\n\n原来在 sdmc:/2on1，现在连同备份和设置一起移到了 sdmc:/switch/2on1，让 SD 卡根目录更清爽。其他一切照旧。",
+    [T_MOVED_PART] = "2on1 的文件夹已移到 sdmc:/switch/2on1。\n\n旧文件夹 sdmc:/2on1 里有些项目和新文件夹里的同名，所以留在了原处，没有覆盖任何东西。你可以检查一下，再删掉旧文件夹。",
 };
 
 static const char *const JA[T_COUNT] = {
@@ -247,7 +251,7 @@ static const char *const JA[T_COUNT] = {
     [T_PH_KEYBOARD] = "ソフトウェアキーボード。",
     [T_PH_USERSEL] = "ユーザーの選択と、みまもり設定の暗証番号入力。",
     [T_PH_OTHER] = "amiibo設定、データ管理、エラー画面、インターネット接続、初期設定、Miiの作成。",
-    [T_PH_SND_HOME] = "HOMEのサウンド。あなたの Switch 2 のファイルから作り、本体のサウンドの音量に合わせます。",
+    [T_PH_SND_HOME] = "HOMEとWi-Fi設定画面のサウンド。あなたの Switch 2 のファイルから作り、本体のサウンドの音量に合わせます。",
     [T_PH_SND_USER] = "ユーザーページのサウンド。あなたの Switch 2 のファイルから作ります。",
     [T_PH_SND_OVERLAY] = "通知とクイック設定のサウンド。あなたの Switch 2 のファイルから作ります。",
     [T_PH_ICONS] = "Switch 2 のナビゲーションアイコンと押したときのアニメーション、オンラインサービスのマーク、ゲームカードと画面見出しのアイコン。あなたの Switch 2 のファイルから描きます。\n\n上で選んだ画面に使われます。",
@@ -305,6 +309,8 @@ static const char *const JA[T_COUNT] = {
                      "ファイルはすべて SDカードに置かれ、システムファイルには手を触れません。インストールの前には毎回バックアップを作るので、いつでも元に戻せます。それでも、ご利用は自己責任でお願いします。\n\n"
                      "任天堂のファイルは含まれていません。Switch 2 の部分は、あなた自身の本体のファイルから作ります。",
     [T_BTN_AGREE] = "同意してはじめる", [T_BTN_QUIT] = "終了",
+    [T_MOVED] = "2on1 のフォルダーを移動しました。\n\nsdmc:/2on1 にあったものを、バックアップや設定ごと sdmc:/switch/2on1 に移しました。SDカードのルートをすっきりさせるためです。ほかに変更はありません。",
+    [T_MOVED_PART] = "2on1 のフォルダーを sdmc:/switch/2on1 に移動しました。\n\n古いフォルダー sdmc:/2on1 の一部の項目は、新しいフォルダーに同じ名前のものがあったため、そのまま残しています。上書きはしていません。確認してから古いフォルダーを削除してください。",
 };
 
 static const char *const *const TABLE[LANG_COUNT] = {EN, ZH, JA};

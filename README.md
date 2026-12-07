@@ -6,7 +6,7 @@
 </picture>
 
 > Unofficial fan project, not affiliated with Nintendo. Use at your own risk.
-> **Supports firmware 23.0.1 and 23.5.0**: the app checks every system file before it builds anything
+> **Supports firmware 22.5.0, 23.0.1 and 23.5.0**: the app checks every system file before it builds anything
 > and shows "(untested)" next to other versions.
 
 Homebrew app (NRO) that builds [2on1 UI](https://github.com/natsumecy/2on1-ui) on the console, from
@@ -47,7 +47,7 @@ Deleting the last backup after removing 2on1 UI removes that folder too.
 
 ## Install
 
-1. A Switch running Atmosphère (firmware 23.0.1 or 23.5.0).
+1. A Switch running Atmosphère (firmware 22.5.0, 23.0.1 or 23.5.0).
 2. Copy `2on1-installer.nro` from the [latest release](https://github.com/natsumecy/2on1-installer/releases)
    to `sdmc:/switch/` (or `sdmc:/switch/2on1/`) and open it from the Homebrew Menu.
 3. Choose **Install 2on1 UI**, pick the screens, install, and restart when asked.
@@ -59,7 +59,7 @@ and 日本語 (the console's language, or press − to choose).
 
 - `DEVKITPRO=/opt/devkitpro make` (needs `switch-dev`).
 - The app embeds one data pack per supported system version, compressed: `romfs/basic-<version>.pack.z`
-  (e.g. `basic-23.0.1.pack.z`) is used on that version, `romfs/basic.pack.z` (23.5.0) otherwise.
+  (e.g. `basic-22.5.0.pack.z`, `basic-23.0.1.pack.z`) is used on that version, `romfs/basic.pack.z` (23.5.0) otherwise.
 - The data packs are not in this repository (they are derived from console files); build one with
   `python3 tools/mkpack.py <2on1-ui> <stock romfs> <basic build> packs/basic.pack --full <full build>`,
   then `python3 tools/zpack.py packs/basic.pack romfs/basic.pack.z`. A pack's deltas carry only

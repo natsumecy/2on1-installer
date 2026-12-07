@@ -25,6 +25,7 @@ int part_of(const char *path) {
     if (is(path, "010000000000100D", NULL)) return PART_ALBUM;
     if (is(path, "0100000000001008", NULL)) return PART_KEYBOARD;
     if (is(path, "0100000000001007", NULL)) return PART_USERSEL;
+    if (is(path, "0100000000001006", "/romfs/sound/netConnect.bfsar")) return PART_SND_HOME;   // Wi-Fi settings
     static const char *other[] = {"0100000000001002", "0100000000001004", "0100000000001005",
                                   "0100000000001006", "0100000000001009", "0100000000001012"};
     for (unsigned i = 0; i < sizeof other / sizeof *other; i++) if (is(path, other[i], NULL)) return PART_OTHER;

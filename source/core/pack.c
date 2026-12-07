@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <zlib.h>
@@ -31,14 +32,23 @@ bool pack_parse(Pack *p, const uint8_t *d, size_t n) {
     if (n < 12 || memcmp(d, "2O1P", 4) || (version != 2 && version != 3)) return false;
     size_t o = 12;
 #define NEED(k) do { if (o + (k) > n) { pack_free(p); return false; } } while (0)
-    p->nmanaged = rd32le(d + 8);
-    p->managed = calloc(p->nmanaged ? p->nmanaged : 1, sizeof *p->managed);
+    // Files this app always manages even if an older pack does not list them (packs made before
+    // 0.2.2, e.g. 23.0.1's, lack the Wi-Fi settings sounds HOME sounds now also install).
+    static const char *const ALWAYS[] = {"0100000000001006/romfs/sound/netConnect.bfsar"};
+    uint32_t listed = rd32le(d + 8), na = sizeof ALWAYS / sizeof *ALWAYS;
+    if (listed > 100000) return false;
+    p->managed = calloc(listed + na, sizeof *p->managed);
     if (!p->managed) return false;
-    for (uint32_t i = 0; i < p->nmanaged; i++) {
+    for (uint32_t i = 0; i < listed; i++) {
         NEED(2); uint16_t l = rd16le(d + o); o += 2;
         NEED(l);
         if (l >= sizeof p->managed[i]) { pack_free(p); return false; }
-        memcpy(p->managed[i], d + o, l); o += l;
+        memcpy(p->managed[p->nmanaged++], d + o, l); o += l;
+    }
+    for (uint32_t k = 0; k < na; k++) {
+        bool have = false;
+        for (uint32_t i = 0; i < p->nmanaged && !have; i++) have = !strcmp(p->managed[i], ALWAYS[k]);
+        if (!have) snprintf(p->managed[p->nmanaged++], sizeof p->managed[0], "%s", ALWAYS[k]);
     }
     NEED(4);
     p->count = rd32le(d + o); o += 4;

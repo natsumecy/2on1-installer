@@ -92,6 +92,8 @@ int main(int argc, char **argv) {
         {"S1-splash", base},
         {"S2-disclaimer", base},
         {"S3-disclaimer-light", base},
+        {"F1-folder-moved", base},
+        {"F2-folder-moved-part", base},
     };
     for (int i = 12; i < 18; i++) {
         shots[i].v.screen = S_PARTS; shots[i].v.parts = PARTS_LAYOUT & ~PART_BIT(PART_ALBUM) & ~PART_BIT(PART_KEYBOARD);
@@ -141,6 +143,8 @@ int main(int argc, char **argv) {
     shots[23].v.screen = S_PROGRESS; shots[23].v.splash = true; shots[23].v.pwhat = tr(T_PR_KEYS);
     shots[24].v.screen = S_DISCLAIMER; shots[24].v.splash = true; shots[24].v.dsel = 1; shots[24].v.message = tr(T_DISCLAIMER);
     shots[25].v = shots[24].v; shots[25].v.light = true;
+    shots[26].v.screen = S_ABOUT; shots[26].v.message = tr(T_MOVED);
+    shots[27].v.screen = S_ABOUT; shots[27].v.message = tr(T_MOVED_PART);
     char path[512];
     snprintf(path, sizeof path, "mkdir -p '%s%s'", argv[2], DIR[lang]);
     if (system(path)) return 1;

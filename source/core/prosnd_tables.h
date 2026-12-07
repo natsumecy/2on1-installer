@@ -3,7 +3,6 @@
 #include <stddef.h>
 
 typedef struct { const char *ns1, *ns2; } ProSndMap;        // ns2 NULL: silence
-typedef struct { int wave; const char *ns2; } ProSndSlot;
 typedef struct { const char *file, *ns2; int grow; } ProSndRaw;
 
 #define PROSND_SILENCE_SOURCE "Cmn_Btn_Cursor_Invalid"
@@ -97,33 +96,53 @@ static const ProSndMap PROSND_QLAUNCH2[] = {
 };
 #define PROSND_QLAUNCH2_N 3
 
-static const ProSndSlot PROSND_MYPAGE[] = {
-    {0, "Cmn_Btn_S_Cursor"},
-    {1, "Cmn_RegistBtn_Decide"},
-    {2, "Cmn_CheckBtn_Uncheck"},
-    {3, "Cmn_Slide_LR"},
-    {4, "Cmn_GameIconBtn_Cursor"},
-    {5, "Cmn_GameIconBtn_Decide"},
-    {8, "Home_Btn_IconGame_Cursor"},
-    {9, "Cmn_Btn_Cursor"},
-    {10, "Na_Info_Success"},
-    {11, "Cmn_Info_Dialog_Highlight"},
-    {13, "Cmn_NavBtn_Cursor"},
-    {14, "Cmn_SubActionBtn_Decide"},
-    {15, "Cmn_Btn_Touch_Unselect"},
-    {16, "Cmn_Btn_Cursor"},
-    {17, "Cmn_SlotBtn_Decide_Repeat"},
-    {18, "Cmn_CheckBtn_Check"},
-    {19, "Cmn_CheckBtn_Uncheck"},
-    {22, "Cmn_Invalid_Key"},
-    {23, "Cmn_Shortcut_Cancel"},
-    {24, "'\235%9Cmn_Loading"},
-    {25, "Cmn_Info_Dialog_In"},
-    {26, "Cmn_UserIconBtn_Cursor"},
-    {27, "Cmn_Btn_Touch"},
-    {28, "Cmn_HelpBtn_Cursor"},
+static const ProSndMap PROSND_MYPAGE[] = {
+    {"SeFavoriteFocus", "Cmn_Btn_S_Cursor"},
+    {"SeFavoriteCheck", "Cmn_RegistBtn_Decide"},
+    {"SeFavoriteUncheck", "Cmn_CheckBtn_Uncheck"},
+    {"SePageNext", "Cmn_Slide_LR"},
+    {"SeGameFocus", "Cmn_GameIconBtn_Cursor"},
+    {"SeGameDecide", "Cmn_GameIconBtn_Decide"},
+    {"SeGameIconFocus", "Home_Btn_IconGame_Cursor"},
+    {"SeCardFocus_Heart", "Cmn_Btn_Cursor"},
+    {"SeFrdDialogSuccess", "Na_Info_Success"},
+    {"SeDialogOpen_Accent", "Cmn_Info_Dialog_Highlight"},
+    {"SeNaviFocus", "Cmn_NavBtn_Cursor"},
+    {"SeBtnDecide", "Cmn_SubActionBtn_Decide"},
+    {"SeTouchUnfocus", "Cmn_Btn_Touch_Unselect"},
+    {"SeBtnFocus", "Cmn_Btn_Cursor"},
+    {"SeBtnDecideRepeat", "Cmn_SlotBtn_Decide_Repeat"},
+    {"SeToggleBtnOn", "Cmn_CheckBtn_Check"},
+    {"SeToggleBtnOff", "Cmn_CheckBtn_Uncheck"},
+    {"SeKeyError", "Cmn_Invalid_Key"},
+    {"SeFooterDecideBack", "Cmn_Shortcut_Cancel"},
+    {"SeWaiting", "'\235%9Cmn_Loading"},
+    {"SeDialogOpen", "Cmn_Info_Dialog_In"},
+    {"SeAccountFocus", "Cmn_UserIconBtn_Cursor"},
+    {"SeTouchInner", "Cmn_Btn_Touch"},
+    {"SeHelpBtnFocus", "Cmn_HelpBtn_Cursor"},
 };
 #define PROSND_MYPAGE_N 24
+
+static const ProSndMap PROSND_NETCONNECT[] = {
+    {"SeBtnFocus", "Cmn_Btn_Cursor"},
+    {"SeNaviFocus", "Cmn_NavBtn_Cursor"},
+    {"SeHelpBtnFocus", "Cmn_HelpBtn_Cursor"},
+    {"SeBtnDecide", "Cmn_SubActionBtn_Decide"},
+    {"SeBtnDecideRepeat", "Cmn_SlotBtn_Decide_Repeat"},
+    {"SeTouchInner", "Cmn_Btn_Touch"},
+    {"SeTouchUnfocus", "Cmn_Btn_Touch_Unselect"},
+    {"SeToggleBtnOn", "Cmn_CheckBtn_Check"},
+    {"SeToggleBtnOff", "Cmn_CheckBtn_Uncheck"},
+    {"SeKeyError", "Cmn_Invalid_Key"},
+    {"SeFooterDecideBack", "Cmn_Shortcut_Cancel"},
+    {"SeWaiting", "'\235%9Cmn_Loading"},
+    {"SeDialogOpen", "Cmn_Info_Dialog_In"},
+};
+#define PROSND_NETCONNECT_N 13
+
+static const char *const PROSND_OPTIONAL[] = {"SeDialogOpen_Accent"};
+#define PROSND_OPTIONAL_N 1
 
 static const ProSndRaw PROSND_OVERLAY[] = {
     {"infoAlarm", "Ntf_Info_Alarm", 0},

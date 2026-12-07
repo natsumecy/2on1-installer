@@ -174,9 +174,10 @@ static void prune_own(const Env *e) {
 }
 
 // One file to build: a pack target, or a Pro sound file made from a stock file.
-typedef struct { const PackTarget *t; const PackPro *pro; PackTarget src; int snd; } Job;     // snd: -1 pack, -2 qlaunch, -3 myPage, >= 0 overlay #
+typedef struct { const PackTarget *t; const PackPro *pro; PackTarget src; int snd; } Job;     // snd: -1 pack, -2 qlaunch, -3 myPage, -4 netConnect, >= 0 overlay #
 #define SND_QLAUNCH "0100000000001000/romfs/sound/qlaunch.bfsar"
 #define SND_MYPAGE "0100000000001013/romfs/sound/myPage.bfsar"
+#define SND_NETCONNECT "0100000000001006/romfs/sound/netConnect.bfsar"
 
 static void add_snd(Job *j, int *n, const char *path, int snd) {
     memset(&j[*n], 0, sizeof *j);
@@ -203,6 +204,7 @@ static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t 
         if (!ok) buf_free(&out);
     } else if (j->snd == -2) { ok = prosnd_qlaunch(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
     else if (j->snd == -3) { ok = prosnd_mypage(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
+    else if (j->snd == -4) { ok = prosnd_netconnect(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
     else ok = prosnd_overlay(j->snd, stock, sn, snd->ovl, snd->ovl_n, d, n, why);
     free(stock);
     return ok;
@@ -215,7 +217,7 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
     if ((parts & PART_BIT(PART_ICONS)) && (!snd || !snd->art)) return fail(why, "the Switch 2 icons are missing");
     if ((parts & PART_BIT(PART_HUD)) && (!snd || !snd->hud)) return fail(why, "the Switch 2 HUD font is missing");
     uint32_t pro_mask = (parts & PART_BIT(PART_ICONS) ? PRO_ICONS : 0) | (parts & PART_BIT(PART_HUD) ? PRO_HUD : 0);
-    Job *jobs = calloc(p->count + 2 + prosnd_overlay_count(), sizeof *jobs);
+    Job *jobs = calloc(p->count + 3 + prosnd_overlay_count(), sizeof *jobs);
     int nj = 0;
     if (!jobs) return fail(why, "out of memory");
     for (uint32_t i = 0; i < p->count; i++) {
@@ -226,7 +228,10 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
         jobs[nj].pro = pro_mask ? pack_pro(p, &p->t[i], pro_mask) : NULL;
         jobs[nj++].snd = -1;
     }
-    if (parts & PART_BIT(PART_SND_HOME)) add_snd(jobs, &nj, SND_QLAUNCH, -2);
+    if (parts & PART_BIT(PART_SND_HOME)) {
+        add_snd(jobs, &nj, SND_QLAUNCH, -2);
+        add_snd(jobs, &nj, SND_NETCONNECT, -4);          // Wi-Fi settings: the same button sounds
+    }
     if (parts & PART_BIT(PART_SND_USER)) add_snd(jobs, &nj, SND_MYPAGE, -3);
     if (parts & PART_BIT(PART_SND_OVERLAY))
         for (int i = 0; i < prosnd_overlay_count(); i++) {

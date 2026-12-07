@@ -7,7 +7,7 @@ from twoonone import ns2inputs                      # noqa: E402
 from twoonone.patches import sounds                 # noqa: E402
 from twoonone.recipe import files                   # noqa: E402
 
-sysapp = sorted({v for t in (sounds.QLAUNCH, sounds.MYPAGE, files.SOUNDS_V211) for v in t.values() if v})
+sysapp = sorted({v for t in (sounds.QLAUNCH, sounds.MYPAGE, sounds.NETCONNECT, files.SOUNDS_V211) for v in t.values() if v})
 overlay = sorted(set(sounds.OVERLAY.values()) | set(sounds.OVERLAY_UI.values()))
 textures = ['Icon80%s_A' % n for n in ns2inputs.ICONS] + list(ns2inputs.CARDS)
 
