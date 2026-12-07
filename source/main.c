@@ -13,6 +13,7 @@
 #include "derive.h"
 #include "ui.h"
 #include "ui_nx.h"
+#include <zlib.h>
 #include "screens.h"
 #include "i18n.h"
 #include "audio.h"
@@ -323,18 +324,23 @@ static bool prepare(char *err, size_t n) {
     u32 v = hosversionGet();
     snprintf(g_fw, sizeof g_fw, "%u.%u.%u", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v));
     g_v.fw = g_fw;
-    // The data pack made for this system version (romfs:/basic-<version>.pack), else the default
-    // one (romfs:/basic.pack, made for 23.5.0). Each pack checks every system file it reads.
+    // The data pack made for this system version (romfs:/basic-<version>.pack.z), else the default
+    // one (romfs:/basic.pack.z, made for 23.5.0). Each pack checks every system file it reads.
+    // Packs are stored compressed (tools/zpack.py: '2OZ1', u32 pack size, zlib stream).
     char pack[48];
-    snprintf(pack, sizeof pack, "romfs:/basic-%s.pack", g_fw);
+    snprintf(pack, sizeof pack, "romfs:/basic-%s.pack.z", g_fw);
     FILE *f = fopen(pack, "rb");
     g_v.fw_ok = f || (HOSVER_MAJOR(v) == 23 && HOSVER_MINOR(v) == 5);
-    if (!f) f = fopen("romfs:/basic.pack", "rb");
+    if (!f) f = fopen("romfs:/basic.pack.z", "rb");
     if (!f) { snprintf(err, n, "%s", tr(T_ERR_NO_PACK)); return false; }
-    fseek(f, 0, SEEK_END); size_t pn = ftell(f); fseek(f, 0, SEEK_SET);
-    g_pack_data = malloc(pn);
-    bool rd = g_pack_data && fread(g_pack_data, 1, pn, f) == pn;
+    fseek(f, 0, SEEK_END); size_t zn = ftell(f); fseek(f, 0, SEEK_SET);
+    uint8_t *z = malloc(zn ? zn : 1);
+    bool rd = z && fread(z, 1, zn, f) == zn && zn > 8 && !memcmp(z, "2OZ1", 4);
     fclose(f);
+    uLongf pn = rd ? (uLongf)(z[4] | z[5] << 8 | z[6] << 16 | (uint32_t)z[7] << 24) : 0;
+    g_pack_data = rd ? malloc(pn ? pn : 1) : NULL;
+    rd = g_pack_data && uncompress(g_pack_data, &pn, z + 8, zn - 8) == Z_OK;
+    free(z);
     if (!rd || !pack_parse(&g_pack, g_pack_data, pn)) { snprintf(err, n, "%s", tr(T_ERR_BAD_PACK)); return false; }
     if (R_FAILED(ncmInitialize()) || R_FAILED(ncmOpenContentMetaDatabase(&g_db, NcmStorageId_BuiltInSystem)) ||
         R_FAILED(ncmOpenContentStorage(&g_cs, NcmStorageId_BuiltInSystem))) { snprintf(err, n, "%s", tr(T_ERR_STORAGE)); return false; }

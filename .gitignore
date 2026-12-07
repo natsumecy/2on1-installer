@@ -6,6 +6,6 @@ build/
 *.pfs0
 *.lst
 build-host/
-romfs/basic.pack
-romfs/basic-*.pack
+romfs/*.pack.z
+packs/
 __pycache__/

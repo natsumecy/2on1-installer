@@ -32,7 +32,7 @@ Both system themes, light and dark, are fully supported.
 
 1. Derives this console's keys in memory (no `prod.keys` needed; a Lockpick_RCM `prod.keys` in
    `sdmc:/switch/` is the fallback), reads the system titles' NCAs and decrypts their RomFS.
-2. Applies the bundled data pack (`romfs/basic.pack`: layout deltas and texture recipes, built by
+2. Applies the bundled data pack (layout deltas and texture recipes, built by
    `tools/mkpack.py` from a PC build) to the stock files, checking every input and output SHA-1.
 3. Backs up the files at the 2on1 paths, then installs the new ones into `atmosphere/contents`.
 
@@ -57,12 +57,15 @@ and 日本語 (the console's language, or press − to choose).
 ## Build
 
 - `DEVKITPRO=/opt/devkitpro make` (needs `switch-dev`).
-- The app embeds one data pack per supported system version: `romfs/basic-<version>.pack` (e.g.
-  `basic-23.0.1.pack`) is used on that version, `romfs/basic.pack` (23.5.0) otherwise.
-- The data pack is not in this repository (it is derived from console files); build it with
-  `python3 tools/mkpack.py <2on1-ui> <stock romfs> <basic build> romfs/basic.pack --full <full build>`. Its deltas
-  carry only bytes not found in the stock files, and textures derived from stock ones are recipes
-  run on the console, so the pack (and the NRO that embeds it) holds no Nintendo content.
+- The app embeds one data pack per supported system version, compressed: `romfs/basic-<version>.pack.z`
+  (e.g. `basic-23.0.1.pack.z`) is used on that version, `romfs/basic.pack.z` (23.5.0) otherwise.
+- The data packs are not in this repository (they are derived from console files); build one with
+  `python3 tools/mkpack.py <2on1-ui> <stock romfs> <basic build> packs/basic.pack --full <full build>`,
+  then `python3 tools/zpack.py packs/basic.pack romfs/basic.pack.z`. A pack's deltas carry only
+  bytes not found in the stock files, and textures derived from stock ones are recipes run on the
+  console, so the packs (and the NRO that embeds them) hold no Nintendo content.
+- The version is `APP_VERSION` in the Makefile (hbmenu and the app); run `make clean` after
+  changing it.
 - Host tests: `make -C tests` targets (`host_pipeline`, `host_pack`, `host_tex`, `host_install`),
   `tests/test_install.sh`, `tests/pilimg_check.py` and `tests/ns2art_check.py` (C against Pillow /
   2on1-ui); UI previews: `build-host/host_ui <font.ttf> <out dir>`.

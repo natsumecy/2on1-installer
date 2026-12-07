@@ -119,6 +119,13 @@ static double loudness(const Pcm *p) {
     return best;
 }
 
+// sounds.TRIM: extra gain for a successor sound, so it keeps its level relative to the others
+static double trim(const char *ns2) {
+    for (int i = 0; i < PROSND_TRIM_N; i++)
+        if (!strcmp(PROSND_TRIM[i].ns2, ns2)) return PROSND_TRIM[i].gain;
+    return 1.0;
+}
+
 static double match_gain(const Pcm *ref, const Pcm *nw, double tol_db) {
     double ln = loudness(nw);
     double g = loudness(ref) / (ln > 1e-6 ? ln : 1e-6);
@@ -543,7 +550,7 @@ static bool replace_waves(uint8_t *data, const uint8_t *stock, size_t n, const S
         if (!bars_wav(bars, t->ns2[wi], &wav)) { *why = "a Switch 2 sound is missing"; goto done; }
         if (!fwav_pcm(stock + so + sf[wi].off, sf[wi].size, &ref)) { *why = "stock wave not readable"; goto done; }
         if (!bwav_pcm(bars, wav, &nwp)) { pcm_free(&ref); *why = "Switch 2 sound not readable"; goto done; }
-        double g = match_gain(&ref, &nwp, 1.0);
+        double g = match_gain(&ref, &nwp, 1.0) * trim(t->ns2[wi]);
         pcm_free(&ref); pcm_free(&nwp);
         if (!fwav_from_bwav(bars, wav, g, loop, &rep[wi])) { *why = "Switch 2 sound not readable"; goto done; }
     }
@@ -675,7 +682,7 @@ bool prosnd_overlay(int i, const uint8_t *stock, size_t n, const uint8_t *ovl_ba
     ref.nch = 1; ref.len[0] = rn;
     if (!(ref.ch[0] = malloc(rn * sizeof(int32_t)))) goto done;
     for (size_t k = 0; k < rn; k++) ref.ch[0][k] = (int16_t)(stock[2 * k] | stock[2 * k + 1] << 8);
-    double g = match_gain(&ref, &nw, 0.0);
+    double g = match_gain(&ref, &nw, 0.0) * trim(PROSND_OVERLAY[i].ns2);
     if (PROSND_OVERLAY[i].grow) {
         size_t last = 0;
         bool any = false;

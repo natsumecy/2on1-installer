@@ -150,3 +150,9 @@ static const ProSndRaw PROSND_OVERLAY[] = {
     {"slider_tickover", "Cmn_SliderBtn_Cursor", 1},
 };
 #define PROSND_OVERLAY_N 22
+
+typedef struct { const char *ns2; double gain; } ProSndTrim;
+static const ProSndTrim PROSND_TRIM[] = {
+    {"Cmn_Shortcut_Cancel", 0x1.57012e19e480dp-2},
+};
+#define PROSND_TRIM_N 1
