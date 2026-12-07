@@ -15,8 +15,8 @@ $B $PACK $STOCK $R install
 diff $5/want $5/have && echo "file set = basic build"
 ( cd $BASIC && for f in $(find . -type f); do cmp -s $f $R/atmosphere/contents/$f || echo "DIFF $f"; done )
 [ -f $R/atmosphere/contents/0100000000001000/romfs/other-mod.txt ] && echo "other mod kept"
-diff -r $5/original/contents $R/2on1/backups/20261205-000001/atmosphere/contents | grep -v "other-mod\|ABCDEF" | head -3 || true
-[ "$(cat $R/2on1/backups/20261205-000001/info.txt)" = "system 23.5.0" ] && echo "backup records system 23.5.0"
+diff -r $5/original/contents $R/switch/2on1/backups/20261205-000001/atmosphere/contents | grep -v "other-mod\|ABCDEF" | head -3 || true
+[ "$(cat $R/switch/2on1/backups/20261205-000001/info.txt)" = "system 23.5.0" ] && echo "backup records system 23.5.0"
 $B $PACK $STOCK $R restore 20261205-000001
 diff -r $5/original $R/atmosphere && echo "restore = original"
 $B $PACK $STOCK $R uninstall

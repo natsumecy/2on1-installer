@@ -37,7 +37,7 @@ typedef struct {
     int pdone, ptotal;
     uint32_t parts;                  // parts screen: chosen parts (PART_BIT)
     int psel;                        // parts screen row (screens_parts_item maps it)
-    bool pro;                        // sdmc:/2on1/ns2 exists: Pro rows are shown (only then)
+    bool pro;                        // sdmc:/switch/2on1/ns2 exists: Pro rows are shown (only then)
     bool pro_ok;                     // and every file passed the check (else one status row)
     const Ns2Report *ns2;
     bool light;                      // the console's light theme
@@ -49,7 +49,7 @@ typedef struct {
 } View;
 
 void screens_draw(const View *v);
-// The check of sdmc:/2on1/ns2 as dialog text (one line per file).
+// The check of sdmc:/switch/2on1/ns2 as dialog text (one line per file).
 void screens_ns2_text(const View *v, char *out, size_t n);
 // Touch: index of the list item or dialog button under (x, y), or -1.
 int screens_hit(const View *v, int x, int y);

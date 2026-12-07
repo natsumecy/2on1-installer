@@ -6,6 +6,8 @@
 #include <string.h>
 #include <time.h>
 #include <sys/stat.h>
+#include <dirent.h>
+#include <limits.h>
 #include <unistd.h>
 #include <switch.h>
 #include "keys.h"
@@ -22,7 +24,8 @@
 #include "core/ns2art.h"
 #include "core/ns2hud.h"
 
-#define NS2_DIR "sdmc:/2on1/ns2"
+#define DATA "sdmc:/" DATA_DIR                // this app's folder (core/install.h)
+#define NS2_DIR DATA "/ns2"
 
 #define DATA_MIN 0x0100000000000800ULL
 #define DATA_MAX 0x0100000000000FFFULL
@@ -76,8 +79,8 @@ static void progress(void *ctx, int done, int total, const char *what) {
     draw();
 }
 
-// ---- language: the console's, unless one is chosen here (sdmc:/2on1/settings.txt, only then) ----
-#define SETTINGS "sdmc:/2on1/settings.txt"
+// ---- language: the console's, unless one is chosen here (sdmc:/switch/2on1/settings.txt, only then) ----
+#define SETTINGS DATA "/settings.txt"
 #define SPLASH_MS 1500                   // shortest time the start-up splash is shown
 #define DISCLAIMER_VERSION 1             // raise when the disclaimer changes: it is shown again
 static int g_agreed;                     // disclaimer version the user agreed to (0 = none)
@@ -109,10 +112,44 @@ static void load_lang(void) {
     apply_lang();
 }
 
+// Until 0.2.1 the app kept its folder at sdmc:/2on1: move it to sdmc:/switch/2on1 (a rename on the
+// same card). If both exist, what is only in the old one moves in; nothing is overwritten, and
+// whatever could not move stays where it was.
+static bool is_dir(const char *p) { struct stat st; return !stat(p, &st) && S_ISDIR(st.st_mode); }
+static void move_merge(const char *src, const char *dst) {
+    struct stat st;
+    if (stat(dst, &st)) { rename(src, dst); return; }
+    if (!is_dir(src) || !S_ISDIR(st.st_mode)) return;
+    DIR *d = opendir(src);
+    if (!d) return;
+    char (*names)[256] = malloc(64 * 256);               // on the heap: this recurses ~8 deep
+    int n = 0;
+    if (names)
+        for (struct dirent *e; n < 64 && (e = readdir(d));)
+            if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) snprintf(names[n++], 256, "%s", e->d_name);
+    closedir(d);
+    for (int i = 0; i < n; i++) {
+        char *a = malloc(2 * PATH_MAX);
+        if (!a) break;
+        snprintf(a, PATH_MAX, "%s/%s", src, names[i]);
+        snprintf(a + PATH_MAX, PATH_MAX, "%s/%s", dst, names[i]);
+        move_merge(a, a + PATH_MAX);
+        free(a);
+    }
+    free(names);
+    rmdir(src);
+}
+static void migrate_old_folder(void) {
+    if (!is_dir("sdmc:/2on1")) return;
+    mkdir("sdmc:/switch", 0777);
+    move_merge("sdmc:/2on1", DATA);
+}
+
 // Only what differs from the defaults is written; nothing to write, no file (and no empty folder).
 static void save_settings(void) {
-    if (!g_v.lang_choice && !g_agreed) { remove(SETTINGS); rmdir("sdmc:/2on1"); return; }
-    mkdir("sdmc:/2on1", 0777);
+    if (!g_v.lang_choice && !g_agreed) { remove(SETTINGS); rmdir(DATA); return; }
+    mkdir("sdmc:/switch", 0777);
+    mkdir(DATA, 0777);
     FILE *f = fopen(SETTINGS, "w");
     if (!f) return;
     if (g_v.lang_choice) fprintf(f, "lang %s\n", LANG_CODE[g_v.lang_choice - 1]);
@@ -150,7 +187,7 @@ static void show(Screen s, const char *fmt, ...) {
     g_v.dsel = 0;                                // dialogs open on Cancel
 }
 
-// The two successor sound archives from sdmc:/2on1/ns2, decompressed (once).
+// The two successor sound archives from sdmc:/switch/2on1/ns2, decompressed (once).
 static bool load_successor_sounds(const char **why) {
     for (int k = 0; k < 2; k++) {
         const uint8_t **d = k ? &g_snd.ovl : &g_snd.sys;
@@ -173,7 +210,7 @@ static bool load_successor_sounds(const char **why) {
     return true;
 }
 
-// The pictures drawn from the successor's icons (once): from the HOME layout archive in sdmc:/2on1/ns2.
+// The pictures drawn from the successor's icons (once): from the HOME layout archive in sdmc:/switch/2on1/ns2.
 static bool load_successor_icons(const char **why) {
     static Ns2Art *art;
     if (art) { g_snd.art = art; return true; }
@@ -327,7 +364,7 @@ static bool prepare(char *err, size_t n) {
     // The data pack made for this system version (romfs:/basic-<version>.pack.z), else the default
     // one (romfs:/basic.pack.z, made for 23.5.0). Each pack checks every system file it reads.
     // Packs are stored compressed (tools/zpack.py: '2OZ1', u32 pack size, zlib stream).
-    char pack[48];
+    char pack[64];
     snprintf(pack, sizeof pack, "romfs:/basic-%s.pack.z", g_fw);
     FILE *f = fopen(pack, "rb");
     g_v.fw_ok = f || (HOSVER_MAJOR(v) == 23 && HOSVER_MINOR(v) == 5);
@@ -508,6 +545,7 @@ int main(int argc, char *argv[]) {
     g_v.backups = (const char (*)[32])g_backups;
     g_v.backup_fw = (const char (*)[16])g_backup_fw;
     g_v.message = g_message;
+    migrate_old_folder();
     load_lang();
     g_v.splash = true;
     u64 t0 = armGetSystemTick();

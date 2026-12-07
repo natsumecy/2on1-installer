@@ -1,4 +1,4 @@
-// 2on1 UI Pro inputs: the user's own successor files in one folder (sdmc:/2on1/ns2 on the console).
+// 2on1 UI Pro inputs: the user's own successor files in one folder (sdmc:/switch/2on1/ns2 on the console).
 // Opens each, decompresses it (zstd) and checks that what Pro uses is there (names from
 // ns2_need.h, generated from 2on1-ui). Nothing here ships any successor content.
 #pragma once

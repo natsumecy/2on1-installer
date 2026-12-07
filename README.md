@@ -41,14 +41,15 @@ settings, notifications, power menu, controllers, Album, keyboard, user select, 
 screens). Each screen's files carry all of 2on1's style changes for that screen, so styles are not
 chosen one by one. Screens not chosen stay (or go back to) stock.
 
-Everything it keeps on the SD card is in one folder, `sdmc:/2on1/` (backups and an install marker).
+Everything it keeps on the SD card is in one folder, `sdmc:/switch/2on1/` (backups, settings and an
+install marker). Versions up to 0.2.1 used `sdmc:/2on1/`; newer versions move it there on start-up.
 Deleting the last backup after removing 2on1 UI removes that folder too.
 
 ## Install
 
 1. A Switch running Atmosphère (firmware 23.0.1 or 23.5.0).
 2. Copy `2on1-installer.nro` from the [latest release](https://github.com/natsumecy/2on1-installer/releases)
-   to `sdmc:/switch/` and open it from the Homebrew Menu.
+   to `sdmc:/switch/` (or `sdmc:/switch/2on1/`) and open it from the Homebrew Menu.
 3. Choose **Install 2on1 UI**, pick the screens, install, and restart when asked.
 
 To go back, use **Remove 2on1** (or restore a backup) and restart. The app speaks English, 简体中文

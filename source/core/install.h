@@ -27,9 +27,13 @@ struct Ns2Art;
 struct Ns2Hud;
 typedef struct { const uint8_t *sys, *ovl; size_t sys_n, ovl_n; const struct Ns2Art *art; struct Ns2Hud *hud; } ProInputs;
 
+// Everything this app keeps on the SD card (backups, install marker, staging; main.c adds the settings
+// and the user's Switch 2 files): <root>/switch/2on1 (until 0.2.1: <root>/2on1, moved there at start-up).
+#define DATA_DIR "switch/2on1"
+
 // Build the chosen parts (PART_BIT mask; PART_BASE goes with any layout part) into
-// <root>/2on1/staging first (nothing changes if a build fails), back up every managed file to
-// <root>/2on1/backups/<stamp>/, remove them all (parts not chosen go back to stock), move the new
+// <root>/switch/2on1/staging first (nothing changes if a build fails), back up every managed file to
+// <root>/switch/2on1/backups/<stamp>/, remove them all (parts not chosen go back to stock), move the new
 // files in. pro may be NULL when no Pro part is chosen. PART_ICONS / PART_HUD change the chosen screens only.
 bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs *pro, const char **why);
 // Every layout part.
@@ -40,7 +44,7 @@ uint32_t installed_parts(const Env *e);
 bool uninstall_all(const Env *e, const Pack *p, const char **why);
 // Remove managed files, then copy back the files of backup <name>.
 bool restore_backup(const Env *e, const Pack *p, const char *name, const char **why);
-// Delete backup <name>; <root>/2on1 itself goes when nothing is left in it.
+// Delete backup <name>; <root>/switch/2on1 itself goes when nothing is left in it.
 bool delete_backup(const Env *e, const char *name, const char **why);
 // Backup folder names, newest first. Returns the count (at most max).
 // System version a backup was made on ("" if it was made before backups recorded it).

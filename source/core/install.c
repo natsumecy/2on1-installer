@@ -64,7 +64,7 @@ static void rm_tree(const char *path) {
 
 static void contents(const Env *e, const char *rel, char *out) { snprintf(out, PATHMAX, "%s/atmosphere/contents/%s", e->root, rel); }
 static void flag_of(const Env *e, const char *rel, char *out) { snprintf(out, PATHMAX, "%s/atmosphere/contents/%.16s/fsmitm.flag", e->root, rel); }
-static void marker(const Env *e, char *out) { snprintf(out, PATHMAX, "%s/2on1/installed.txt", e->root); }
+static void marker(const Env *e, char *out) { snprintf(out, PATHMAX, "%s/" DATA_DIR "/installed.txt", e->root); }
 
 int install_state(const Env *e, const Pack *p) {
     char path[PATHMAX];
@@ -83,19 +83,19 @@ static bool backup(const Env *e, const Pack *p, const char *name, int *count) {
     for (uint32_t i = 0; i < p->nmanaged; i++) {
         contents(e, p->managed[i], src);
         if (exists(src)) {
-            snprintf(dst, sizeof dst, "%s/2on1/backups/%s/atmosphere/contents/%s", e->root, name, p->managed[i]);
+            snprintf(dst, sizeof dst, "%s/" DATA_DIR "/backups/%s/atmosphere/contents/%s", e->root, name, p->managed[i]);
             if (!copy_file(src, dst)) return false;
             (*count)++;
         }
         flag_of(e, p->managed[i], src);
-        snprintf(dst, sizeof dst, "%s/2on1/backups/%s/atmosphere/contents/%.16s/fsmitm.flag", e->root, name, p->managed[i]);
+        snprintf(dst, sizeof dst, "%s/" DATA_DIR "/backups/%s/atmosphere/contents/%.16s/fsmitm.flag", e->root, name, p->managed[i]);
         if (exists(src) && !exists(dst) && !copy_file(src, dst)) return false;
     }
-    snprintf(dst, sizeof dst, "%s/2on1/backups/%s", e->root, name);
+    snprintf(dst, sizeof dst, "%s/" DATA_DIR "/backups/%s", e->root, name);
     if (e->system && exists(dst)) {                          // which system the files were made for
         char info[64];
         int l = snprintf(info, sizeof info, "system %s\n", e->system);
-        snprintf(dst, sizeof dst, "%s/2on1/backups/%s/info.txt", e->root, name);
+        snprintf(dst, sizeof dst, "%s/" DATA_DIR "/backups/%s/info.txt", e->root, name);
         if (!write_all(dst, info, (size_t)l)) return false;
     }
     return true;
@@ -105,7 +105,7 @@ void backup_system(const Env *e, const char *name, char *out, size_t n) {
     char path[PATHMAX], t[64];
     uint8_t *d; size_t dn;
     out[0] = 0;
-    snprintf(path, sizeof path, "%s/2on1/backups/%s/info.txt", e->root, name);
+    snprintf(path, sizeof path, "%s/" DATA_DIR "/backups/%s/info.txt", e->root, name);
     if (!read_all(path, &d, &dn)) return;
     snprintf(t, sizeof t, "%.*s", (int)(dn < 63 ? dn : 63), (const char *)d);
     free(d);
@@ -164,12 +164,12 @@ static void prune_dirs(const Env *e, const Pack *p) {
     }
 }
 
-// Remove <root>/2on1/backups and <root>/2on1 when nothing is left in them.
+// Remove <root>/switch/2on1/backups and <root>/switch/2on1 when nothing is left in them.
 static void prune_own(const Env *e) {
     char path[PATHMAX];
-    snprintf(path, sizeof path, "%s/2on1/backups", e->root);
+    snprintf(path, sizeof path, "%s/" DATA_DIR "/backups", e->root);
     rmdir(path);
-    snprintf(path, sizeof path, "%s/2on1", e->root);
+    snprintf(path, sizeof path, "%s/" DATA_DIR, e->root);
     rmdir(path);
 }
 
@@ -234,7 +234,7 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
             add_snd(jobs, &nj, path, i);
         }
     if (!nj) { free(jobs); return fail(why, "nothing is chosen"); }
-    snprintf(staging, sizeof staging, "%s/2on1/staging", e->root);
+    snprintf(staging, sizeof staging, "%s/" DATA_DIR "/staging", e->root);
     rm_tree(staging);
     int total = nj + 3;
     for (int i = 0; i < nj; i++) {
@@ -304,7 +304,7 @@ bool uninstall_all(const Env *e, const Pack *p, const char **why) {
 
 bool restore_backup(const Env *e, const Pack *p, const char *name, const char **why) {
     char src[PATHMAX], dst[PATHMAX], path[PATHMAX];
-    snprintf(path, sizeof path, "%s/2on1/backups/%s", e->root, name);
+    snprintf(path, sizeof path, "%s/" DATA_DIR "/backups/%s", e->root, name);
     if (!exists(path)) return fail(why, "backup not found");
     progress(e, 0, 2, "removing current files");
     if (!remove_managed(e, p)) return fail(why, "cannot remove files");
@@ -328,7 +328,7 @@ bool restore_backup(const Env *e, const Pack *p, const char *name, const char **
 bool delete_backup(const Env *e, const char *name, const char **why) {
     char path[PATHMAX];
     if (!name[0] || strchr(name, '/') || name[0] == '.') return fail(why, "bad backup name");
-    snprintf(path, sizeof path, "%s/2on1/backups/%s", e->root, name);
+    snprintf(path, sizeof path, "%s/" DATA_DIR "/backups/%s", e->root, name);
     if (!exists(path)) return fail(why, "backup not found");
     rm_tree(path);
     if (exists(path)) return fail(why, "cannot delete the backup");
@@ -340,7 +340,7 @@ static int cmp_desc(const void *a, const void *b) { return strcmp((const char *)
 
 int list_backups(const Env *e, char names[][32], int max) {
     char path[PATHMAX];
-    snprintf(path, sizeof path, "%s/2on1/backups", e->root);
+    snprintf(path, sizeof path, "%s/" DATA_DIR "/backups", e->root);
     DIR *d = opendir(path);
     if (!d) return 0;
     int n = 0;
