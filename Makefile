@@ -41,7 +41,7 @@ TARGET		:=	2on1-installer
 ICON		:=	icon.jpg
 APP_TITLE	:=	2on1 UI Installer
 APP_AUTHOR	:=	natsumecy
-APP_VERSION	:=	0.1.0
+APP_VERSION	:=	0.2.0
 BUILD		:=	build
 SOURCES		:=	source source/core source/third_party/zstd/lib/common source/third_party/zstd/lib/decompress source/third_party/astc source/third_party/ftbuild
 DATA		:=	data
@@ -56,6 +56,7 @@ ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS	:=	-g -Wall -O2 -ffunction-sections -ffp-contract=off -fno-strict-aliasing \
 			$(ARCH) $(DEFINES)
 
+CFLAGS	+=	'-DAPP_VERSION="$(APP_VERSION)"'
 CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DZSTD_DISABLE_ASM '-DFT_CONFIG_OPTIONS_H="ftoption_2on1.h"' '-DFT_CONFIG_MODULES_H="ftmodule_2on1.h"'
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions

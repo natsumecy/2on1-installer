@@ -2,6 +2,7 @@
 SDK ?= /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 OUT ?= $(CURDIR)/../build-host
 FIX ?=
+APP_VERSION := $(shell sed -n 's/^APP_VERSION[[:space:]]*:=[[:space:]]*//p' ../Makefile)
 
 Z := ../source/third_party/zstd/lib
 # -ffp-contract=off: no fused multiply-add, so float results match numpy (as in the NRO build)
@@ -26,4 +27,4 @@ test: $(OUT)/host_pipeline
 
 $(OUT)/host_ui: host_ui.c ../source/ui.c ../source/ui.h ../source/screens.c ../source/screens.h ../source/i18n.c ../source/i18n.h
 	@mkdir -p $(OUT)
-	xcrun clang -O2 -Wall -isysroot $(SDK) -o $@ host_ui.c ../source/ui.c ../source/screens.c ../source/i18n.c -lz -lm
+	xcrun clang -O2 -Wall -isysroot $(SDK) '-DAPP_VERSION="$(APP_VERSION)"' -o $@ host_ui.c ../source/ui.c ../source/screens.c ../source/i18n.c -lz -lm

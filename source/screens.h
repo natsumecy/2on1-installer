@@ -1,7 +1,9 @@
 // What the installer shows, drawn in the successor's System Settings style. Pure drawing from a
 // View (no libnx), so tests/host_ui.c can render every screen to PNG on a PC.
 #pragma once
-#define APP_VERSION "0.2.0"
+#ifndef APP_VERSION                      // set by the Makefile (APP_VERSION, also the hbmenu version)
+#error "APP_VERSION not defined"
+#endif
 #include <stdbool.h>
 #include <stddef.h>
 #include "core/ns2.h"
