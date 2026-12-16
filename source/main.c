@@ -364,12 +364,13 @@ static bool prepare(char *err, size_t n) {
     snprintf(g_fw, sizeof g_fw, "%u.%u.%u", HOSVER_MAJOR(v), HOSVER_MINOR(v), HOSVER_MICRO(v));
     g_v.fw = g_fw;
     // The data pack made for this system version (romfs:/basic-<version>.pack.z), else the default
-    // one (romfs:/basic.pack.z, made for 23.5.0). Each pack checks every system file it reads.
+    // one (romfs:/basic.pack.z, made for 23.5.0; 23.6.0's system files are identical to 23.5.0's).
+    // Each pack checks every system file it reads.
     // Packs are stored compressed (tools/zpack.py: '2OZ1', u32 pack size, zlib stream).
     char pack[64];
     snprintf(pack, sizeof pack, "romfs:/basic-%s.pack.z", g_fw);
     FILE *f = fopen(pack, "rb");
-    g_v.fw_ok = f || (HOSVER_MAJOR(v) == 23 && HOSVER_MINOR(v) == 5);
+    g_v.fw_ok = f || (HOSVER_MAJOR(v) == 23 && (HOSVER_MINOR(v) == 5 || HOSVER_MINOR(v) == 6));
     if (!f) f = fopen("romfs:/basic.pack.z", "rb");
     if (!f) { snprintf(err, n, "%s", tr(T_ERR_NO_PACK)); return false; }
     fseek(f, 0, SEEK_END); size_t zn = ftell(f); fseek(f, 0, SEEK_SET);
