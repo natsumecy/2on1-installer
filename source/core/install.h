@@ -14,7 +14,20 @@ typedef struct {
     const char *stamp;       // backup folder name, e.g. "20261205-021500"
     bool pro_strict;         // Pro files must equal the reference build (tests)
     const char *system;      // system version, e.g. "23.5.0": written into each new backup (info.txt)
+    char (*stock)[160];      // every stock file of the whole_title() titles, "<tid>/romfs/..." (NULL: titles are not written whole)
+    uint32_t nstock;
 } Env;
+
+// Titles that install_parts writes whole: when such a title gets a file, its other stock files go to the
+// SD card unchanged as well (Env.stock lists them; add them to the pack's managed paths too, so backups
+// and removal cover them).
+// Why: Atmosphère's ams.mitm reads a title's stock files through the fs session of the process that
+// first opened the title's RomFS, and keeps that RomFS for up to a second after the process ended: a
+// process that opens the title in that time gets it. Its stock reads then fail (0xe401, invalid
+// handle) and ams.mitm stops the console with a fatal error (seen with the controller applet). With
+// every file of the title on the SD card no read goes there.
+// HOME and the overlay run until the console turns off, so their sessions stay open.
+bool whole_title(const char *path);
 
 enum { STATE_NONE = 0, STATE_BASIC = 1, STATE_OTHER = 2 };
 // STATE_BASIC: installed by this app; STATE_OTHER: 2on1 (or other) files present at our paths.
