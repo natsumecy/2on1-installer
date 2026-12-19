@@ -41,25 +41,61 @@ static char g_fw[32], g_message[1024], g_backups[16][32], g_backup_fw[16][16];
 static View g_v;
 static Ns2Report g_ns2;
 static ProInputs g_snd;                          // made when a Pro part is installed
+static char (*g_stock)[160];                     // stock files of the whole_title() titles (core/install.h)
+static uint32_t g_nstock;
 
 static void sha1_fn(void *d, const void *s, size_t n) { sha1CalculateHash(d, s, n); }
 
 // ---- reading stock files from the system NCAs ----
+static bool open_title(u64 tid, const char **why) {
+    if (tid == g_rom_tid) return true;
+    if (g_rom_tid) romfs_close(&g_rom);
+    g_rom_tid = 0;
+    NcmContentMetaKey key;
+    NcmContentId cid;
+    if (R_FAILED(ncmContentMetaDatabaseGetLatestContentMetaKey(&g_db, &key, tid)) ||
+        R_FAILED(ncmContentMetaDatabaseGetContentIdByType(&g_db, &cid, &key,
+                 tid >= DATA_MIN && tid <= DATA_MAX ? NcmContentType_Data : NcmContentType_Program))) {
+        *why = "system title not found"; return false;
+    }
+    if (R_FAILED(romfs_open(&g_rom, &g_cs, &cid, &g_keys, why))) return false;
+    g_rom_tid = tid;
+    return true;
+}
+
+static bool g_stock_failed;                      // a file of the title being listed was left out
+
+static void add_stock(void *ctx, const char *path) {
+    char full[160];
+    char (*s)[160] = NULL;
+    if (snprintf(full, sizeof full, "%016llX/romfs%s", (unsigned long long)*(const u64 *)ctx, path) >= (int)sizeof full ||
+        !(s = realloc(g_stock, (g_nstock + 1) * sizeof *s))) { g_stock_failed = true; return; }
+    g_stock = s;
+    if (!pack_add_managed(&g_pack, full)) { g_stock_failed = true; return; }
+    memcpy(g_stock[g_nstock++], full, sizeof full);
+}
+
+// Every stock file of the titles install_parts writes whole (whole_title), into g_stock and the
+// pack's managed paths. A title that cannot be listed completely gets none, so install_parts refuses it.
+static void list_stock(void) {
+    g_stock = calloc(1, sizeof *g_stock);       // not NULL: install_parts writes titles whole
+    uint32_t n = g_pack.nmanaged;
+    for (uint32_t i = 0; i < n; i++) {
+        u64 tid = strtoull(g_pack.managed[i], NULL, 16);
+        bool seen = false;
+        for (uint32_t k = 0; k < i && !seen; k++) seen = strtoull(g_pack.managed[k], NULL, 16) == tid;
+        const char *why;
+        if (seen || !whole_title(g_pack.managed[i]) || !open_title(tid, &why)) continue;
+        uint32_t first = g_nstock;
+        g_stock_failed = false;
+        romfs_list(&g_rom, add_stock, &tid);
+        if (g_stock_failed) g_nstock = first;
+    }
+}
+
 static bool read_stock(void *ctx, const PackTarget *t, uint8_t **data, size_t *n, const char **why) {
     (void)ctx;
-    if (t->tid != g_rom_tid) {
-        if (g_rom_tid) romfs_close(&g_rom);
-        g_rom_tid = 0;
-        NcmContentMetaKey key;
-        NcmContentId cid;
-        if (R_FAILED(ncmContentMetaDatabaseGetLatestContentMetaKey(&g_db, &key, t->tid)) ||
-            R_FAILED(ncmContentMetaDatabaseGetContentIdByType(&g_db, &cid, &key,
-                     t->tid >= DATA_MIN && t->tid <= DATA_MAX ? NcmContentType_Data : NcmContentType_Program))) {
-            *why = "system title not found"; return false;
-        }
-        if (R_FAILED(romfs_open(&g_rom, &g_cs, &cid, &g_keys, why))) return false;
-        g_rom_tid = t->tid;
-    }
+    if (!open_title(t->tid, why)) return false;
     u64 sz;
     if (R_FAILED(romfs_read(&g_rom, strstr(t->path, "/romfs/") + 6, data, &sz))) { *why = "system file not found"; return false; }
     *n = sz;
@@ -322,7 +358,7 @@ static void run(Screen what) {
     int k = what == S_CONFIRM_INSTALL ? 0 : what == S_CONFIRM_REMOVE ? 1 : 2;
     char st[32];
     stamp(st);
-    Env e = {"sdmc:", sha1_fn, read_stock, NULL, progress, (void *)titles[k], st, false, g_fw};
+    Env e = {"sdmc:", sha1_fn, read_stock, NULL, progress, (void *)titles[k], st, false, g_fw, g_stock, g_nstock};
     const char *why = "";
     char name[32];
     snprintf(name, sizeof name, "%s", g_backups[g_v.backup_sel]);
@@ -393,6 +429,7 @@ static bool prepare(char *err, size_t n) {
             return false;
         }
     }
+    list_stock();
     refresh_state();
     // 2on1 UI Pro is offered only when the user has put the files there (nothing hints at it otherwise)
     g_v.pro = ns2_folder_exists(NS2_DIR) && g_pack.npro > 0;    // and only if this pack can make it
@@ -648,6 +685,7 @@ int main(int argc, char *argv[]) {
     ncmExit();
     pack_free(&g_pack);
     free(g_pack_data);
+    free(g_stock);
     ui_nx_exit();
     romfsExit();
     return 0;
