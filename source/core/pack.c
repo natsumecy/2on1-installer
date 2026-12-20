@@ -97,6 +97,16 @@ void pack_free(Pack *p) {
     p->t = NULL; p->count = 0; p->managed = NULL; p->nmanaged = 0;
 }
 
+bool pack_add_managed(Pack *p, const char *path) {
+    if (strlen(path) >= sizeof p->managed[0]) return false;
+    for (uint32_t i = 0; i < p->nmanaged; i++) if (!strcmp(p->managed[i], path)) return true;
+    char (*m)[160] = realloc(p->managed, (p->nmanaged + 1) * sizeof *m);
+    if (!m) return false;
+    p->managed = m;
+    snprintf(p->managed[p->nmanaged++], sizeof p->managed[0], "%s", path);
+    return true;
+}
+
 static bool fail(const char **why, const char *w) { *why = w; return false; }
 
 static bool apply_textures(const PackOp *op, const uint8_t *stock, size_t n, Buf *out, const char **why) {

@@ -138,3 +138,31 @@ Result romfs_read(Romfs *r, const char *path, u8 **out, u64 *size) {
         return 0;
     }
 }
+
+#define LIST_PATH 256
+
+// path holds the directory's path (len bytes); each entry's name is appended in place.
+static void list_dir(const Romfs *r, u32 dir, char *path, size_t len, void (*fn)(void *, const char *), void *ctx) {
+    for (u32 f = rd32(r->dirs + dir + 12); f != NONE && f + 0x20 <= r->files_size; f = rd32(r->files + f + 4)) {
+        u32 n = rd32(r->files + f + 0x1c);
+        if (f + 0x20 + n > r->files_size || len + 1 + n >= LIST_PATH) continue;
+        path[len] = '/';
+        memcpy(path + len + 1, r->files + f + 0x20, n);
+        path[len + 1 + n] = 0;
+        fn(ctx, path);
+    }
+    for (u32 c = rd32(r->dirs + dir + 8); c != NONE && c + 0x18 <= r->dirs_size; c = rd32(r->dirs + c + 4)) {
+        u32 n = rd32(r->dirs + c + 0x14);
+        if (c + 0x18 + n > r->dirs_size || len + 1 + n >= LIST_PATH) continue;
+        path[len] = '/';
+        memcpy(path + len + 1, r->dirs + c + 0x18, n);
+        path[len + 1 + n] = 0;
+        list_dir(r, c, path, len + 1 + n, fn, ctx);
+    }
+    path[len] = 0;
+}
+
+void romfs_list(const Romfs *r, void (*fn)(void *ctx, const char *path), void *ctx) {
+    char path[LIST_PATH] = "";
+    if (r->dirs && r->dirs_size >= 0x18) list_dir(r, 0, path, 0, fn, ctx);
+}

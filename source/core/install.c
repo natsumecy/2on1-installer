@@ -173,8 +173,9 @@ static void prune_own(const Env *e) {
     rmdir(path);
 }
 
-// One file to build: a pack target, or a Pro sound file made from a stock file.
-typedef struct { const PackTarget *t; const PackPro *pro; PackTarget src; int snd; } Job;     // snd: -1 pack, -2 qlaunch, -3 myPage, -4 netConnect, >= 0 overlay #
+// One file to build: a pack target, a Pro sound file made from a stock file, or a stock file as it is.
+typedef struct { const PackTarget *t; const PackPro *pro; PackTarget src; int snd; } Job;     // snd: -1 pack, -2 qlaunch, -3 myPage, -4 netConnect, -5 stock file unchanged, >= 0 overlay #
+#define JOB_STOCK -5
 #define SND_QLAUNCH "0100000000001000/romfs/sound/qlaunch.bfsar"
 #define SND_MYPAGE "0100000000001013/romfs/sound/myPage.bfsar"
 #define SND_NETCONNECT "0100000000001006/romfs/sound/netConnect.bfsar"
@@ -188,6 +189,34 @@ static void add_snd(Job *j, int *n, const char *path, int snd) {
 }
 
 static const char *job_path(const Job *j) { return j->t ? j->t->path : j->src.path; }
+
+bool whole_title(const char *path) {
+    return strncmp(path, "0100000000001000", 16) && strncmp(path, "010000000000100C", 16);
+}
+
+// The other stock files of every title that has a job (see whole_title). False when such a title has
+// none listed (its system files could not be read): without them, ams.mitm would still read the system.
+static bool add_stock_jobs(const Env *e, Job *jobs, int *nj) {
+    if (!e->stock) return true;
+    int built = *nj;
+    for (int k = 0; k < built; k++) {
+        const char *jp = job_path(&jobs[k]);
+        bool listed = false;
+        for (uint32_t i = 0; i < e->nstock && !listed; i++) listed = !strncmp(e->stock[i], jp, 16);
+        if (whole_title(jp) && !listed) return false;
+    }
+    for (uint32_t i = 0; i < e->nstock; i++) {
+        const char *s = e->stock[i];
+        bool title = false, have = false;
+        for (int k = 0; k < built && !have; k++) {
+            const char *jp = job_path(&jobs[k]);
+            if (!strncmp(jp, s, 16)) title = true;
+            if (!strcmp(jp, s)) have = true;
+        }
+        if (title && !have) add_snd(jobs, nj, s, JOB_STOCK);
+    }
+    return true;
+}
 
 static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t **d, size_t *n, const char **why) {
     uint8_t *stock; size_t sn;
@@ -205,6 +234,7 @@ static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t 
     } else if (j->snd == -2) { ok = prosnd_qlaunch(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
     else if (j->snd == -3) { ok = prosnd_mypage(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
     else if (j->snd == -4) { ok = prosnd_netconnect(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
+    else if (j->snd == JOB_STOCK) { *d = stock; *n = sn; stock = NULL; ok = true; }
     else ok = prosnd_overlay(j->snd, stock, sn, snd->ovl, snd->ovl_n, d, n, why);
     free(stock);
     return ok;
@@ -217,7 +247,7 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
     if ((parts & PART_BIT(PART_ICONS)) && (!snd || !snd->art)) return fail(why, "the Switch 2 icons are missing");
     if ((parts & PART_BIT(PART_HUD)) && (!snd || !snd->hud)) return fail(why, "the Switch 2 HUD font is missing");
     uint32_t pro_mask = (parts & PART_BIT(PART_ICONS) ? PRO_ICONS : 0) | (parts & PART_BIT(PART_HUD) ? PRO_HUD : 0);
-    Job *jobs = calloc(p->count + 3 + prosnd_overlay_count(), sizeof *jobs);
+    Job *jobs = calloc(p->count + 3 + prosnd_overlay_count() + e->nstock, sizeof *jobs);
     int nj = 0;
     if (!jobs) return fail(why, "out of memory");
     for (uint32_t i = 0; i < p->count; i++) {
@@ -239,6 +269,7 @@ bool install_parts(const Env *e, const Pack *p, uint32_t parts, const ProInputs 
             add_snd(jobs, &nj, path, i);
         }
     if (!nj) { free(jobs); return fail(why, "nothing is chosen"); }
+    if (!add_stock_jobs(e, jobs, &nj)) { free(jobs); return fail(why, "system file not found"); }
     snprintf(staging, sizeof staging, "%s/" DATA_DIR "/staging", e->root);
     rm_tree(staging);
     int total = nj + 3;

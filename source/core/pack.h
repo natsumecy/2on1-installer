@@ -29,6 +29,8 @@ typedef struct {
 
 bool pack_parse(Pack *p, const uint8_t *d, size_t n);
 void pack_free(Pack *p);
+// Adds a path ("<tid>/romfs/...") to the managed files, once.
+bool pack_add_managed(Pack *p, const char *path);
 
 // Build one output file from its stock file. Returns false with *why set on failure.
 // sha1 is a function computing SHA-1 (libnx sha1CalculateHash on console, a host one in tests).

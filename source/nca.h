@@ -20,3 +20,5 @@ Result romfs_open(Romfs *r, NcmContentStorage *cs, const NcmContentId *cid, cons
 void romfs_close(Romfs *r);
 // Reads a whole file ("/lyt/Set.szs"). Caller frees *out.
 Result romfs_read(Romfs *r, const char *path, u8 **out, u64 *size);
+// Calls fn with the path of every file ("/lyt/Set.szs").
+void romfs_list(const Romfs *r, void (*fn)(void *ctx, const char *path), void *ctx);
