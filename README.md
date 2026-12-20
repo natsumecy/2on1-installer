@@ -41,6 +41,10 @@ Both system themes, light and dark, are fully supported.
 2. Applies the bundled data pack (layout deltas and texture recipes, built by
    `tools/mkpack.py` from a PC build) to the stock files, checking every input and output SHA-1.
 3. Backs up the files at the 2on1 paths, then installs the new ones into `atmosphere/contents`.
+   A chosen screen other than HOME and the quick settings gets its other system files as well,
+   copied unchanged (about 41 MB in all): Atmosphère can stop the console when a system screen that
+   it only partly replaces closes and opens again within a second (e.g. motion games, or the user
+   select screen when an account must be verified again). Backups leave the unchanged copies out.
 
 You choose which screens to install (HOME Menu, lock screen, System Settings, user page, quick
 settings, notifications, power menu, controllers, Album, keyboard, user select, other system
@@ -74,7 +78,7 @@ and 日本語 (the console's language, or press − to choose).
 - The version is `APP_VERSION` in the Makefile (hbmenu and the app); run `make clean` after
   changing it.
 - Host tests: `make -C tests` targets (`host_pipeline`, `host_pack`, `host_tex`, `host_install`),
-  `tests/test_install.sh`, `tests/pilimg_check.py` and `tests/ns2art_check.py` (C against Pillow /
+  `tests/test_install.sh`, `tests/test_whole.sh`, `tests/pilimg_check.py` and `tests/ns2art_check.py` (C against Pillow /
   2on1-ui); UI previews: `build-host/host_ui <font.ttf> <out dir>`.
 
 Pillow's resampling (`source/core/pilimg.c`) is re-implemented from Pillow 13's libImaging (HPND

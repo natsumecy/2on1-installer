@@ -76,13 +76,39 @@ int install_state(const Env *e, const Pack *p) {
 
 static void progress(const Env *e, int done, int total, const char *what) { if (e->progress) e->progress(e->progress_ctx, done, total, what); }
 
+static bool in_stock(const Env *e, const char *rel) {
+    for (uint32_t i = 0; e->stock && i < e->nstock; i++) if (!strcmp(e->stock[i], rel)) return true;
+    return false;
+}
+
+static bool read_stock_file(const Env *e, const char *rel, uint8_t **d, size_t *n) {
+    PackTarget t;
+    memset(&t, 0, sizeof t);
+    snprintf(t.path, sizeof t.path, "%s", rel);
+    t.tid = strtoull(rel, NULL, 16);
+    const char *why;
+    return e->read(e->read_ctx, &t, d, n, &why);
+}
+
+// A file of a whole title (see whole_title) that equals its stock file: the system has it, so
+// backups leave it out (it would add the title's whole RomFS, ~41 MB, to every backup).
+static bool stock_copy(const Env *e, const char *rel, const char *sd) {
+    if (!in_stock(e, rel)) return false;
+    uint8_t *a, *b; size_t an, bn;
+    if (!read_stock_file(e, rel, &a, &an)) return false;
+    bool same = false;
+    if (read_all(sd, &b, &bn)) { same = an == bn && !memcmp(a, b, an); free(b); }
+    free(a);
+    return same;
+}
+
 // Copy every managed file that exists (and the flags of their titles) into backups/<name>.
 static bool backup(const Env *e, const Pack *p, const char *name, int *count) {
     char src[PATHMAX], dst[PATHMAX];
     *count = 0;
     for (uint32_t i = 0; i < p->nmanaged; i++) {
         contents(e, p->managed[i], src);
-        if (exists(src)) {
+        if (exists(src) && !stock_copy(e, p->managed[i], src)) {
             snprintf(dst, sizeof dst, "%s/" DATA_DIR "/backups/%s/atmosphere/contents/%s", e->root, name, p->managed[i]);
             if (!copy_file(src, dst)) return false;
             (*count)++;
@@ -147,6 +173,23 @@ static void tidy_flags(const Env *e, const Pack *p) {
         flag_of(e, p->managed[i], flag);
         if (exists(flag) && !has_files(dir)) remove(flag);
     }
+}
+
+// Backups hold no stock copies (see stock_copy): after a restore, every whole title that has files
+// again gets its other stock files back, so it stays whole.
+static bool fill_titles(const Env *e) {
+    char dir[PATHMAX], dst[PATHMAX];
+    for (uint32_t i = 0; e->stock && i < e->nstock; i++) {
+        snprintf(dir, sizeof dir, "%s/atmosphere/contents/%.16s/romfs", e->root, e->stock[i]);
+        contents(e, e->stock[i], dst);
+        if (!whole_title(e->stock[i]) || exists(dst) || !has_files(dir)) continue;
+        uint8_t *d; size_t n;
+        if (!read_stock_file(e, e->stock[i], &d, &n)) return false;
+        bool ok = write_all(dst, d, n);
+        free(d);
+        if (!ok) return false;
+    }
+    return true;
 }
 
 // Remove folders left empty under atmosphere/contents/<title>/ (rmdir fails on non-empty ones,
@@ -353,6 +396,7 @@ bool restore_backup(const Env *e, const Pack *p, const char *name, const char **
         flag_of(e, p->managed[i], dst);
         if (exists(src) && !exists(dst) && !copy_file(src, dst)) return fail(why, "copy failed");
     }
+    if (!fill_titles(e)) return fail(why, "copy failed");
     tidy_flags(e, p);
     prune_dirs(e, p);
     marker(e, path);

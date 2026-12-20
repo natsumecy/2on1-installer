@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #include <CommonCrypto/CommonDigest.h>
 #include "../source/core/install.h"
 #include "../source/core/ns2art.h"
@@ -28,12 +30,48 @@ static bool reader(void *ctx, const PackTarget *t, uint8_t **d, size_t *n, const
     return true;
 }
 
+// WHOLE=1: list every stock file of the whole titles (as main.c does from the system NCAs).
+static char (*g_list)[160];
+static uint32_t g_nlist;
+static void walk(const char *dir, const char *rel, Pack *p) {
+    DIR *d = opendir(dir);
+    if (!d) return;
+    struct dirent *de;
+    char sub[512], r[512];
+    while ((de = readdir(d))) {
+        if (de->d_name[0] == '.') continue;
+        snprintf(sub, sizeof sub, "%s/%s", dir, de->d_name);
+        snprintf(r, sizeof r, "%s/%s", rel, de->d_name);
+        struct stat st;
+        if (stat(sub, &st)) continue;
+        if (S_ISDIR(st.st_mode)) { walk(sub, r, p); continue; }
+        g_list = realloc(g_list, (g_nlist + 1) * sizeof *g_list);
+        snprintf(g_list[g_nlist++], sizeof g_list[0], "%s", r);
+        pack_add_managed(p, r);
+    }
+    closedir(d);
+}
+static void list_whole(Pack *p) {
+    g_list = calloc(1, sizeof *g_list);
+    uint32_t n = p->nmanaged;
+    for (uint32_t i = 0; i < n; i++) {
+        bool seen = false;
+        for (uint32_t k = 0; k < i && !seen; k++) seen = !strncmp(p->managed[k], p->managed[i], 16);
+        if (seen || !whole_title(p->managed[i])) continue;
+        char dir[512], rel[32];
+        snprintf(dir, sizeof dir, "%s/%.16s/romfs", g_stock, p->managed[i]);
+        snprintf(rel, sizeof rel, "%.16s/romfs", p->managed[i]);
+        walk(dir, rel, p);
+    }
+}
+
 int main(int argc, char **argv) {
     uint8_t *pd; size_t pn;
     Pack p;
     if (!slurp(argv[1], &pd, &pn) || !pack_parse(&p, pd, pn)) { puts("bad pack"); return 2; }
     g_stock = argv[2];
-    Env e = {argv[3], sha1, reader, NULL, NULL, NULL, "20261205-000001", true, "23.5.0"};
+    if (getenv("WHOLE")) list_whole(&p);
+    Env e = {argv[3], sha1, reader, NULL, NULL, NULL, "20261205-000001", true, "23.5.0", g_list, g_nlist};
     const char *why = "";
     const char *step = argv[4];
     printf("state before: %d\n", install_state(&e, &p));
