@@ -180,22 +180,33 @@ static uint8_t *member(const Sarc *s, uint8_t *raw, const char *name, size_t *n)
 // The mark in full colour. A BC3 texture keeps its format: colours plus the mask as alpha. A stock
 // BC4 40x40 texture becomes BC1 (same size), which is OpenPak's own picture, ground included; that
 // only fits a pane small enough to stay inside the circle (small_pane).
-static bool draw_hub(uint8_t *bntx, size_t n, const uint8_t *src, bool small_pane) {
+// Returns HUB_COLOUR, HUB_MASK (a one-colour texture that cannot take the colours) or 0.
+enum { HUB_MASK = 1, HUB_COLOUR = 2 };
+static int draw_hub(uint8_t *bntx, size_t n, const uint8_t *src, bool small_pane) {
     Tex t;
-    if (!tex_find(bntx, n, "RdtIcoLR_00^s", &t) || t.w < 16 || t.h < 16 || t.w > 256 || t.h > 256) return false;
+    if (!tex_find(bntx, n, "RdtIcoLR_00^s", &t) || t.w < 16 || t.h < 16 || t.w > 256 || t.h > 256) return 0;
     if ((t.fmt >> 8) == FMT_BC4) {
-        if (t.w != 40 || t.h != 40 || t.size < HUB_SIZE || !small_pane) return false;
+        if (t.w != 40 || t.h != 40 || t.size < HUB_SIZE || !small_pane) {
+            Icon mono;
+            read_hub(src, &mono);
+            uint8_t *m = calloc(t.w, t.h);
+            if (!m) return 0;
+            place(&mono, mono.a, m, t.w, t.w, t.h, t.w * 0.75f, t.h * 0.75f);
+            bool drawn = write_alpha(bntx, &t, m);
+            free(m);
+            return drawn ? HUB_MASK : 0;
+        }
         memcpy(bntx + t.data, src, HUB_SIZE);
         wr32le(bntx + t.brti + 0x1c, 0x1a01);
         wr32le(bntx + t.brti + 0x34, t.layout & ~7u);
         wr32le(bntx + t.brti + 0x58, 0x05040302);
-        return true;
+        return HUB_COLOUR;
     }
-    if ((t.fmt >> 8) != FMT_BC3) return false;
+    if ((t.fmt >> 8) != FMT_BC3) return 0;
     Icon ic;
     read_hub(src, &ic);
     uint8_t *a = calloc(4, (size_t)t.w * t.h);             // mask, red, green, blue
-    if (!a) return false;
+    if (!a) return 0;
     size_t px = (size_t)t.w * t.h;
     float box = t.w >= 128 ? 84 : t.w * 0.75f;             // 2on1 draws this mark 84 wide in 128x112
     for (int c = 0; c < 4; c++)
@@ -217,7 +228,7 @@ static bool draw_hub(uint8_t *bntx, size_t n, const uint8_t *src, bool small_pan
         }
     if (ok) wr32le(bntx + t.brti + 0x58, 0x05040302);
     free(a);
-    return ok;
+    return ok ? HUB_COLOUR : 0;
 }
 
 bool openpak_brand_home(const uint8_t *brand, size_t brand_n, uint8_t **szs, size_t *szs_n) {
@@ -251,10 +262,12 @@ bool openpak_brand_home(const uint8_t *brand, size_t brand_n, uint8_t **szs, siz
             uint8_t *p = hub ? find_pic(hub, hn, "P_LR_00", &size) : NULL;
             float w = 0, h = 0;
             if (p) { memcpy(&w, p + 8 + 68, 4); memcpy(&h, p + 8 + 72, 4); }
-            if (draw_hub(bntx, n, brand + HUB_OFF, p && w <= 48 && h <= 48)) {
+            int drawn = draw_hub(bntx, n, brand + HUB_OFF, p && w <= 48 && h <= 48);
+            if (drawn) {
                 any = true;
                 if (hub) {
-                    paint(hub, hn, "P_LR_00", WHITE, BLACK, WHITE);      // texture colours as they are
+                    if (drawn == HUB_COLOUR) paint(hub, hn, "P_LR_00", WHITE, BLACK, WHITE);   // texture colours
+                    else paint(hub, hn, "P_LR_00", TEAL, WHITE, WHITE);
                     paint(hub, hn, "P_PictBase", WHITE, NAVY, NAVY);
                     paint(hub, hn, "P_Effect", TEAL, WHITE, WHITE);
                 }
