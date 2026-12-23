@@ -10,8 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/tiderunner/2on1-installer-OpenPak/releases"><b>Download</b></a> ·
-  <a href="RELEASE_NOTES.md">Release Notes</a> ·
-  <a href="https://github.com/tiderunner/2on1-installer-OpenPak/issues">Fehler melden</a>
+  <a href="RELEASE_NOTES.md">Release Notes</a>
 </p>
 
 # 2on1 Installer OpenPak
