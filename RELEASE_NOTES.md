@@ -18,7 +18,7 @@ Ein Update von einem früheren Build: NRO ersetzen und 2on1 neu installieren.
 
 ## Gut zu wissen
 
-- Experimentell (Pre-release). Vorher ein NAND-Backup machen, am besten im emuMMC testen.
+- Vorher ein NAND-Backup machen, am besten im emuMMC nutzen.
 - Firmware: 22.5.0, 23.0.1, 23.5.0, 23.6.0
 - Die OpenPak-Benachrichtigung (Overlay) ist nicht angepasst.
 - Zurück auf Nintendo? 2on1 neu installieren, sonst bleiben die OpenPak-Icons.

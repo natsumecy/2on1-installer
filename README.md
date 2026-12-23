@@ -56,7 +56,7 @@ Zum Entfernen in der App **2on1 entfernen** wählen und neu starten.
 
 ## Gut zu wissen
 
-- **Experimentell.** Vorher ein NAND-Backup machen, am besten im emuMMC testen.
+- Vorher ein NAND-Backup machen, am besten im emuMMC nutzen.
 - Nicht mit NXThemes Installer oder anderen Themes mischen.
 - Die OpenPak-Benachrichtigung (Overlay) ist nicht angepasst.
 - Zurück auf Nintendo? 2on1 neu installieren, sonst bleiben die OpenPak-Symbole.
