@@ -8,6 +8,7 @@
 #include "install.h"
 #include "texops.h"
 #include "prosnd.h"
+#include "openpak.h"
 
 #define PATHMAX 512
 static bool fail(const char **why, const char *w) { *why = w; return false; }
@@ -261,6 +262,17 @@ static bool add_stock_jobs(const Env *e, Job *jobs, int *nj) {
     return true;
 }
 
+// With OpenPak switched on, its icons go into the HOME menu just built (see openpak.h). If that is
+// not possible the HOME menu stays as 2on1 built it.
+static void brand_home(const Env *e, uint8_t **d, size_t *n) {
+    char path[PATHMAX];
+    uint8_t *brand; size_t bn;
+    snprintf(path, sizeof path, "%s/" OPENPAK_BRAND, e->root);
+    if (!read_all(path, &brand, &bn)) return;
+    openpak_brand_home(brand, bn, d, n);
+    free(brand);
+}
+
 static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t **d, size_t *n, const char **why) {
     uint8_t *stock; size_t sn;
     if (!e->read(e->read_ctx, j->t ? j->t : &j->src, &stock, &sn, why)) return false;
@@ -274,6 +286,7 @@ static bool build_job(const Env *e, const Job *j, const ProInputs *snd, uint8_t 
         texops_set_hud(NULL);
         *d = out.p; *n = out.n;
         if (!ok) buf_free(&out);
+        else if (!strcmp(j->t->path, OPENPAK_HOME)) brand_home(e, d, n);
     } else if (j->snd == -2) { ok = prosnd_qlaunch(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
     else if (j->snd == -3) { ok = prosnd_mypage(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
     else if (j->snd == -4) { ok = prosnd_netconnect(stock, sn, snd->sys, snd->sys_n, d, why); *n = sn; }
