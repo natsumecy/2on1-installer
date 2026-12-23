@@ -32,7 +32,7 @@ Schaltest du zurück auf Nintendo, installiere 2on1 erneut, sonst bleiben die Op
 
 ## Einschränkungen
 
-- Die Icons erscheinen einfarbig in den Farben von 2on1.
+- Die beiden Buttons nutzen die OpenPak-Farben (Türkis, Weiß, Dunkelblau) statt der 2on1-Farben.
 - Die Shop-Animation wackelt wie gewohnt, füllt das Icon aber nicht aus.
 - Die OpenPak-Benachrichtigung (Overlay) ist nicht angepasst.
 - Fehlt die OpenPak-Datei oder passt das Format nicht, bleibt das normale 2on1-HOME-Menü.
