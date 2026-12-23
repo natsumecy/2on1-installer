@@ -4,8 +4,7 @@
 2on1 UI mit den Icons von **OpenPak eShop** und **OpenPak Community** im HOME-Menü.
 Kostenlos, MIT-Lizenz. Nicht verbunden mit natsumecy, OpenPak oder Nintendo. Nutzung auf eigene Gefahr.
 
-> **Status: experimentell.** Die Icon-Umwandlung ist nur am PC mit Testdateien geprüft,
-> noch nicht auf einer Konsole.
+> **Status: experimentell.** Änderungen dieses Forks: [Release Notes](RELEASE_NOTES.md).
 
 ## Warum dieser Fork?
 
@@ -24,7 +23,7 @@ Im Repo liegen weder Code noch Grafiken von OpenPak.
 ## Installation
 
 1. Im OpenPak Switch Patcher **OpenPak** auswählen.
-2. `2on1-installer.nro` nach `sdmc:/switch/2on1/` kopieren (siehe „Bauen“).
+2. `2on1-installer.nro` nach `sdmc:/switch/2on1/` kopieren (aus den Releases, oder siehe „Bauen“).
 3. Im Homebrew-Menü starten, **2on1 UI installieren** wählen, **HOME-Menü** angehakt lassen.
 4. Neu starten.
 
