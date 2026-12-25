@@ -58,4 +58,4 @@ int screens_parts_count(const View *v);
 int screens_parts_item(const View *v, int row);   // PART_* or ITEM_*
 // Screen a dialog sits on.
 Screen screens_under(Screen s);
-#define LANG_ROWS 4                      // language picker: same as the console, English, 简体中文, 日本語
+#define LANG_ROWS 6                      // language picker: same as the console, English, 简体中文, 日本語, Deutsch, Français

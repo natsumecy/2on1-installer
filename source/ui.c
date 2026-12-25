@@ -47,10 +47,11 @@ static Glyph *glyph(uint32_t cp, int size) {
     stbtt_fontinfo *f = &g_font;
     int idx = 0, adv, lsb;
     bool cjk = cp >= 0x2E80;                               // CJK, kana, fullwidth forms
-    if (cjk && g_zh_first && g_have_zh && (idx = stbtt_FindGlyphIndex(&g_zh, cp))) f = &g_zh;
-    else if ((idx = stbtt_FindGlyphIndex(&g_font, cp))) f = &g_font;
-    else if (g_have_fallback && (idx = stbtt_FindGlyphIndex(&g_fallback, cp))) f = &g_fallback;
-    else if (g_have_zh && (idx = stbtt_FindGlyphIndex(&g_zh, cp))) f = &g_zh;
+    uint32_t look = cp == 0xA0 ? ' ' : cp;                 // no-break space (French): drawn as a space
+    if (cjk && g_zh_first && g_have_zh && (idx = stbtt_FindGlyphIndex(&g_zh, look))) f = &g_zh;
+    else if ((idx = stbtt_FindGlyphIndex(&g_font, look))) f = &g_font;
+    else if (g_have_fallback && (idx = stbtt_FindGlyphIndex(&g_fallback, look))) f = &g_fallback;
+    else if (g_have_zh && (idx = stbtt_FindGlyphIndex(&g_zh, look))) f = &g_zh;
     else f = &g_font;
     float sc = stbtt_ScaleForMappingEmToPixels(f, size);
     stbtt_GetGlyphHMetrics(f, idx, &adv, &lsb);

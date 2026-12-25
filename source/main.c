@@ -120,7 +120,7 @@ static void progress(void *ctx, int done, int total, const char *what) {
 #define SPLASH_MS 1500                   // shortest time the start-up splash is shown
 #define DISCLAIMER_VERSION 1             // raise when the disclaimer changes: it is shown again
 static int g_agreed;                     // disclaimer version the user agreed to (0 = none)
-static const char *const LANG_CODE[LANG_COUNT] = {"en", "zh", "ja"};
+static const char *const LANG_CODE[LANG_COUNT] = {"en", "zh", "ja", "de", "fr"};
 static void apply_lang(void) {
     Lang l = g_v.lang_choice ? (Lang)(g_v.lang_choice - 1) : (Lang)g_v.lang_system;
     i18n_set(l);

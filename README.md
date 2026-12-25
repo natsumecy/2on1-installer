@@ -70,8 +70,8 @@ Deleting the last backup after removing 2on1 UI removes that folder too.
    to `sdmc:/switch/` (or `sdmc:/switch/2on1/`) and open it from the Homebrew Menu.
 3. Choose **Install 2on1 UI**, pick the screens, install, and restart when asked.
 
-To go back, use **Remove 2on1** (or restore a backup) and restart. The app speaks English, 简体中文
-and 日本語 (the console's language, or press − to choose).
+To go back, use **Remove 2on1** (or restore a backup) and restart. The app speaks English, 简体中文,
+日本語, Deutsch and Français (the console's language, or press − to choose).
 
 ## Build
 
@@ -96,6 +96,7 @@ FreeType 2.14.3 under the FreeType License (`source/third_party/freetype/FTL.TXT
 version Pillow uses, so the output matches a PC build.
 
 Thanks to 761699368 (moderator, tekqart forum) and haydn213 for their help with testing.
+The German and French translations were inspired by [tiderunner](https://github.com/tiderunner).
 
 This repository contains no Nintendo content: code, file paths and SHA-1 hashes only. Text is drawn
 with [stb_truetype](https://github.com/nothings/stb) (public domain) from the console's own font.

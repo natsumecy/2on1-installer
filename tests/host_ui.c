@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
     bad = ok;
     bad.state[NS2_LAYOUT] = NS2_ABSENT; snprintf(bad.detail[NS2_LAYOUT], 96, "Not found");
     bad.state[NS2_OVL_SND] = NS2_INCOMPLETE; bad.missing[NS2_OVL_SND] = 12;
-    static const char *const DIR[LANG_COUNT] = {"", "/zh", "/ja"};
+    static const char *const DIR[LANG_COUNT] = {"", "/zh", "/ja", "/de", "/fr"};
     for (int lang = 0; lang < LANG_COUNT; lang++) {
     i18n_set((Lang)lang);
     ui_font_zh_first(lang == LANG_ZH);

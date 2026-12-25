@@ -1,9 +1,9 @@
-// On-screen text in English, Simplified Chinese and Japanese. The language follows the console's
+// On-screen text in English, Simplified Chinese, Japanese, German and French. The language follows the console's
 // system language unless one is chosen in the app (saved in sdmc:/switch/2on1/settings.txt).
 // Formats keep the same arguments in the same order in every language.
 #pragma once
 
-typedef enum { LANG_EN, LANG_ZH, LANG_JA, LANG_COUNT } Lang;
+typedef enum { LANG_EN, LANG_ZH, LANG_JA, LANG_DE, LANG_FR, LANG_COUNT } Lang;
 
 typedef enum {
     T_APP, T_TITLE_PARTS, T_TITLE_BACKUPS,
@@ -58,7 +58,7 @@ const char *tr(TextId id);
 // A message from the core (errors, progress steps, file check notes), written in English there:
 // its translation, or the message itself (file paths, unknown text).
 const char *tr_msg(const char *english);
-// A language's own name ("English", "简体中文", "日本語").
+// A language's own name ("English", "简体中文", "日本語", "Deutsch", "Français").
 const char *i18n_name(Lang l);
 // Lang for a libnx SetLanguage value (anything else: English).
 Lang i18n_from_system(int set_language);
