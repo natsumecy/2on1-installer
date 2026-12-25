@@ -32,6 +32,14 @@ again.
 > 本项目与 NXThemes Installer 及其他主题工具无关，也不基于它们制作。两者会改写同一批系统文件，
 > **请勿混用**：安装 2on1 UI 前先移除其他主题；要用其他工具装主题，请先移除 2on1 UI。
 
+> **Scope: the interface only.** 2on1 UI changes how the system screens look, and nothing else. It
+> does not touch online services, accounts, network settings or the eShop, and it will not add
+> support for, integrate with or ship branding of any third-party online service or replacement
+> network. Pull requests that do so will be closed; forks are welcome to do it under their own name.
+>
+> 2on1 UI 只改系统界面的外观，不涉及联网服务、账号、网络设置或 eShop，也不会支持、集成任何第三方联网服务或替代网络，
+> 或加入它们的标志。此类 PR 会被关闭；如有需要，请以 fork 的名义自行发布。
+
 Both system themes, light and dark, are fully supported.
 
 ## How it works
